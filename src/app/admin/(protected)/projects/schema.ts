@@ -16,9 +16,8 @@ export const projectMetaSchema = z.object({
   part_number: z.coerce.number().int().min(1).optional(),
   // Comma-separated in the UI, split into an array before validation.
   tags: z.array(z.string()).default([]),
-  // icon is free text for now — matches the schema's deliberately
-  // unconstrained `links[].icon` (known values: github, globe; a third
-  // value is expected later but not finalized).
+  // icon is free text in the DB so new icons don't need a migration.
+  // Known values today: github, globe, external-link.
   links: z
     .array(
       z.object({

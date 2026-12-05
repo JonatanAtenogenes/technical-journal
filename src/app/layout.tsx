@@ -17,9 +17,9 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
 });
 
-// Fallback metadata for routes that don't override it (e.g. /admin).
-// Locale-specific public pages still get their own metadata from
-// [locale]/metadata.ts as before — this is unrelated to that split.
+// Site-wide fallback metadata. No route overrides it yet, so every page
+// currently shares this title and description (per-page metadata is
+// planned in the roadmap).
 export const metadata: Metadata = {
   title: 'Technical Journal',
   description:
