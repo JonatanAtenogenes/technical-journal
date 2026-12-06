@@ -101,13 +101,13 @@ export async function getProjectSlugFromDb(
   return (data ?? []).map((row) => row.slug);
 }
 
-// Fetches all visible projects for the home page listing, ordered by
-// start_year descending (most recent first) and already shaped into the
-// public site's `Project` type — same normalization logic as
-// getProjectFromDb, but for the list instead of a single row.
+// Fetches all visible standalone projects for the home page listing,
+// ordered by start_year descending (most recent first) and already shaped
+// into the public site's `Project` type.
 //
-// The database is the source of truth for status: drafts are excluded
-// here since they aren't ready for the public listing.
+// Projects that belong to a series are excluded (series_id IS NULL):
+// they're listed inside their series instead. No status filtering —
+// every status (completed, in-progress, paused, archived) is public.
 export async function getProjectsFromDb(
   supabase: SupabaseClient,
   locale: Locale,

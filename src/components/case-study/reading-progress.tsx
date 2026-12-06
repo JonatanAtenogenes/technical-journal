@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ChevronUpIcon } from 'lucide-react';
-import { HEADING_INDEX } from '@/lib/constants/secret-keys';
+import { HEADING_INDEX } from '@/lib/constants/storage-keys';
 
 type FlatSection = { id: string; title: string };
 
