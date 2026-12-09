@@ -49,6 +49,10 @@ export function createMdxComponents(
 
       return (
         <figure>
+          {/* Plain <img> on purpose: this component is also rendered by the
+              admin preview Server Action, where next/image conflicted with
+              returning JSX (see Part 4 of the series). */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={getImagePublicUrl(image.storage_path)}
             alt={alt}

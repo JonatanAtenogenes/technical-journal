@@ -689,7 +689,7 @@ function LocaleBodyField({
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [value.mdx_content]);
+  }, [value.mdx_content, projectId, locale]);
 
   const editor = (
     <div className="h-[60dvh] min-h-80 max-h-150 w-full min-w-0 rounded-md border overflow-hidden">
