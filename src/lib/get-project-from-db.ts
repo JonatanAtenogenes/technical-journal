@@ -16,6 +16,14 @@ export type DbProjectResult = {
   projectId: string;
 };
 
+// Turns a Supabase error into a thrown Error with context. Public reads
+// must fail loudly: at build time a swallowed error produces a "successful"
+// deploy of an empty site, and at request time it renders a page that
+// looks valid but is missing content.
+function throwQueryError(context: string, error: { message: string }): never {
+  throw new Error(`${context}: ${error.message}`);
+}
+
 // Fetches one project by slug, already shaped into the public site's
 // `Project` type — so ProjectPage and its child components (CaseStudyHero,
 // etc.) don't need to know or care that the data now comes from Supabase
@@ -47,11 +55,13 @@ export async function getProjectFromDb(
     )
     .eq('slug', slug)
     .is('deleted_at', null)
-    .single();
+    .maybeSingle();
 
-  if (error || !data) {
-    return null;
-  }
+  if (error) throwQueryError(`Failed to load project "${slug}"`, error);
+
+  // maybeSingle returns null (not an error) when no row matches:
+  // that's a real "not found", and the page turns it into a 404.
+  if (!data) return null;
 
   const i18n = data.project_i18n.find((row) => row.locale === locale);
 
@@ -93,12 +103,14 @@ export async function getProjectFromDb(
 export async function getProjectSlugFromDb(
   supabase: SupabaseClient,
 ): Promise<string[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('projects')
     .select('slug')
     .is('deleted_at', null);
 
-  return (data ?? []).map((row) => row.slug);
+  if (error) throwQueryError('Failed to load project slugs', error);
+
+  return data.map((row) => row.slug);
 }
 
 // Fetches all visible standalone projects for the home page listing,
@@ -130,9 +142,7 @@ export async function getProjectsFromDb(
     .is('series_id', null)
     .order('start_year', { ascending: false });
 
-  if (error || !data) {
-    return [];
-  }
+  if (error) throwQueryError('Failed to load projects', error);
 
   return data
     .map((row) => {
@@ -189,9 +199,7 @@ export async function getSeriesFromDb(
     )
     .is('deleted_at', null);
 
-  if (error || !data) {
-    return [];
-  }
+  if (error) throwQueryError('Failed to load series', error);
 
   return data
     .map((row) => {
@@ -260,11 +268,10 @@ export async function getSeriesBySlug(
     )
     .eq('slug', slug)
     .is('deleted_at', null)
-    .single();
+    .maybeSingle();
 
-  if (error || !data) {
-    return null;
-  }
+  if (error) throwQueryError(`Failed to load series "${slug}"`, error);
+  if (!data) return null;
 
   const i18n = data.series_i18n.find((r) => r.locale === locale);
 
@@ -317,10 +324,12 @@ export async function getSeriesBySlug(
 export async function getSeriesSlugsFromDb(
   supabase: SupabaseClient,
 ): Promise<string[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('series')
     .select('slug')
     .is('deleted_at', null);
 
-  return (data ?? []).map((row) => row.slug);
+  if (error) throwQueryError('Failed to load series slugs', error);
+
+  return data.map((row) => row.slug);
 }

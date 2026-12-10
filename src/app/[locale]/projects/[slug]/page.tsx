@@ -17,6 +17,7 @@ import {
 } from '@/lib/get-project-from-db';
 import { createStaticClient } from '@/lib/supabase/static';
 import { createMdxComponents } from '@/components/mdx/project-image';
+import { setRequestLocale } from 'next-intl/server';
 
 type ProjectPageProps = {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -40,6 +41,7 @@ export async function generateStaticParams() {
 
 export default async function ProjectPage({ params }: ProjectPageProps) {
   const { locale, slug } = await params;
+  setRequestLocale(locale);
 
   // Public page, no session needed — the static client here (not
   // server.ts's cookie-aware client) is what keeps this route statically
@@ -56,11 +58,15 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   // Content images referenced inside this project's MDX via
   // <ProjectImage slot="..." /> — fetched once, resolved in-memory by
   // the components factory (see components/mdx/project-image.tsx).
-  const { data: contentImages } = await supabase
+  const { data: contentImages, error: imagesError } = await supabase
     .from('images')
     .select('slot_key, storage_path, width, height, alt, caption')
     .eq('project_id', projectId)
     .eq('kind', 'content');
+
+  if (imagesError) {
+    throw new Error(`Failed to load content images: ${imagesError.message}`);
+  }
 
   const tableOfContents = getTableOfContents(mdxContent);
 
