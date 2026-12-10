@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { createProjectSchema, type CreateProjectInput } from './schema';
 import { requireAdmin } from '@/lib/supabase/require-admin';
+import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
 type ActionResult = { success: true } | { success: false; error: string };
 
@@ -69,6 +70,7 @@ export async function createProject(
     return { success: false, error: i18nError.message };
   }
 
+  revalidatePublicSite();
   redirect(`/admin/projects/${meta.slug}`);
 }
 
@@ -153,6 +155,7 @@ export async function updateProject(
     return { success: false, error: i18nError.message };
   }
 
+  revalidatePublicSite();
   redirect(`/admin/projects/${meta.slug}`);
 }
 
@@ -174,5 +177,6 @@ export async function softDeleteProject(
     return { success: false, error: error.message };
   }
 
+  revalidatePublicSite();
   redirect('/admin');
 }

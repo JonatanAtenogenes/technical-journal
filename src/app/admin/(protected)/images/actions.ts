@@ -4,6 +4,7 @@ import { IMAGE_BUCKET } from '@/lib/supabase/storage';
 import sizeOf from 'image-size';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/supabase/require-admin';
+import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
 type UploadImageInput = {
   file: File;
@@ -111,6 +112,7 @@ export async function uploadImage(
     return { success: false, error: insertError.message };
   }
 
+  revalidatePublicSite();
   return { success: true, image };
 }
 
@@ -141,6 +143,7 @@ export async function deleteImage(imageId: string, storagePath: string) {
     };
   }
 
+  revalidatePublicSite();
   return { success: true };
 }
 

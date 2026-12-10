@@ -9,7 +9,7 @@ import { notFound } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import ProjectCard from '@/components/home/project-card';
 import CaseStudyHeader from '@/components/case-study/case-study-header';
-import { getTranslations } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 
 type SeriesPageProps = {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -29,6 +29,7 @@ export async function generateStaticParams() {
 
 export default async function SeriesPage({ params }: SeriesPageProps) {
   const { locale, slug } = await params;
+  setRequestLocale(locale);
 
   // Public page, no session needed — same static-client reasoning as
   // the project detail page (see src/app/[locale]/projects/[slug]/page.tsx).

@@ -4,7 +4,14 @@ import { routing } from '@/i18n/routing';
 import { ReactNode } from 'react';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { notFound } from 'next/navigation';
-import { getMessages } from 'next-intl/server';
+import { getMessages, setRequestLocale } from 'next-intl/server';
+
+// Safety net for Render's ephemeral disk: pages regenerated after an admin
+// edit live on the instance's filesystem, and a restart (the free plan
+// sleeps) brings back the build-time versions. With this, any public page
+// refreshes itself in the background at most an hour after a restart.
+// Admin edits still revalidate immediately (see lib/revalidate-public-site.ts).
+export const revalidate = 3600;
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -19,6 +26,11 @@ export default async function LocaleLayout({
   if (!hasLocale(routing.locales, locale)) {
     notFound();
   }
+
+  // Tells next-intl the locale for this render. Without it, next-intl
+  // reads it from headers(), which opts every public route into dynamic
+  // rendering. Must run before any next-intl call below.
+  setRequestLocale(locale);
 
   const messages = await getMessages();
 
