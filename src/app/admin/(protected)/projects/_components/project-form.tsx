@@ -71,6 +71,14 @@ const STEPS = [
   { label: 'Body content' },
 ] as const;
 
+// Splits a comma-separated input into trimmed, non-empty tags.
+function parseTags(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+}
+
 // Base UI's <Select.Value> renders the raw value by default, not the
 // matching item's label — passing `items` to <Select> tells it which
 // label corresponds to each value once something is selected.
@@ -87,6 +95,10 @@ const ICON_ITEMS = [
   { label: 'external-link', value: 'external-link' },
 ];
 
+// Select item value for "no series". The form state keeps '' for that
+// case; this sentinel only exists so the option can be picked in the UI.
+const NO_SERIES = 'none';
+
 export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
   const isEditMode = Boolean(initialData);
   const [isPending, startTransition] = useTransition();
@@ -99,7 +111,7 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
     'completed' | 'in-progress' | 'paused' | 'archived'
   >(initialData?.meta.status ?? 'in-progress');
   const [startYear, setStartYear] = useState(
-    initialData?.meta.end_year?.toString() ?? '',
+    initialData?.meta.start_year?.toString() ?? '',
   );
   const [endYear, setEndYear] = useState(
     initialData?.meta.end_year?.toString() ?? '',
@@ -189,11 +201,9 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
         start_year: startYear ? Number(startYear) : undefined,
         end_year: endYear ? Number(endYear) : undefined,
         series_id: sanitizedSeriesId,
-        part_number: partNumber ? Number(partNumber) : undefined,
-        tags: tagsInput
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
+        part_number:
+          sanitizedSeriesId && partNumber ? Number(partNumber) : undefined,
+        tags: parseTags(tagsInput),
         links,
       },
       en,
@@ -444,12 +454,10 @@ function BasicInfoStep({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectContent>
-                <SelectItem value="completed">Completed</SelectItem>
-                <SelectItem value="in-progress">In progress</SelectItem>
-                <SelectItem value="paused">Paused</SelectItem>
-                <SelectItem value="archived">Archived</SelectItem>
-              </SelectContent>
+              <SelectItem value="completed">Completed</SelectItem>
+              <SelectItem value="in-progress">In progress</SelectItem>
+              <SelectItem value="paused">Paused</SelectItem>
+              <SelectItem value="archived">Archived</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -481,14 +489,20 @@ function BasicInfoStep({
         <div className="space-y-2">
           <Label htmlFor="series">Series (optional)</Label>
           <Select
-            value={seriesId}
-            onValueChange={(value) => setSeriesId(value ?? '')}
-            items={seriesOptions.map((s) => ({ label: s.label, value: s.id }))}
+            value={seriesId || NO_SERIES}
+            onValueChange={(value) =>
+              setSeriesId(!value || value === NO_SERIES ? '' : value)
+            }
+            items={[
+              { label: 'Standalone project', value: NO_SERIES },
+              ...seriesOptions.map((s) => ({ label: s.label, value: s.id })),
+            ]}
           >
             <SelectTrigger id="series">
-              <SelectValue placeholder="Standalone project" />
+              <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value={NO_SERIES}>Standalone project</SelectItem>
               {seriesOptions.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   {s.label}
@@ -592,6 +606,18 @@ function LocaleDetailsFields({
   value: LocaleContent;
   onChange: (v: LocaleContent) => void;
 }) {
+  // Raw text the user is typing. Rebuilding the input from the parsed
+  // array on every keystroke drops a just-typed comma or space, so the
+  // input keeps its own text and only the parsed array goes up to the form.
+  const [partTagsInput, setPartTagsInput] = useState(
+    value.part_tags.join(', '),
+  );
+
+  function handlePartTagsChange(raw: string) {
+    setPartTagsInput(raw);
+    onChange({ ...value, part_tags: parseTags(raw) });
+  }
+
   return (
     <div className="grid gap-4 pt-4 sm:grid-cols-2">
       <div className="space-y-2">
@@ -623,16 +649,9 @@ function LocaleDetailsFields({
       <div className="space-y-2 sm:col-span-2">
         <Label>Part tags (comma-separated, display-only)</Label>
         <Input
-          value={value.part_tags.join(', ')}
-          onChange={(e) =>
-            onChange({
-              ...value,
-              part_tags: e.target.value
-                .split(',')
-                .map((t) => t.trim())
-                .filter(Boolean),
-            })
-          }
+          value={partTagsInput}
+          onChange={(e) => handlePartTagsChange(e.target.value)}
+          placeholder="next-intl, Expressive Code"
         />
       </div>
     </div>
