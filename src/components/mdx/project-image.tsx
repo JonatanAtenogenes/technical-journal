@@ -29,18 +29,22 @@ export function createMdxComponents(
         // slot doesn't break the whole compile — visible in both the
         // admin preview and (if it ever ships broken) the public site,
         // which is the point: it should be obvious and easy to spot.
+        //
+        // A <span> (not a <div>) because remark wraps inline tags in a
+        // <p>, and a <div> inside a <p> breaks hydration.
         return (
-          <div
+          <span
             style={{
+              display: 'inline-block',
               border: '1px dashed #e11d48',
               borderRadius: '6px',
-              padding: '1rem',
+              padding: '0.25rem 0.5rem',
               color: '#e11d48',
               fontSize: '0.875rem',
             }}
           >
             Missing image for slot: <code>{slot}</code>
-          </div>
+          </span>
         );
       }
 
