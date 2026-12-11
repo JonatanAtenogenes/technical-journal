@@ -49,6 +49,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
     "prettier": "^3.9.5",
+    "supabase": "^3.6.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }
