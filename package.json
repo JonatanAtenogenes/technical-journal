@@ -2,11 +2,15 @@
   "name": "technical-journal",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:types": "supabase gen types --lang=typescript --remote=rswiujpwevbtztfhpzip --schema public > src/lib/content/database.types.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -46,6 +50,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
     "prettier": "^3.9.5",
+    "supabase": "^3.6.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

@@ -98,6 +98,27 @@ Deployed on Render as a **Web Service** (free plan), auto-deploying on every pus
 - Start: `pnpm run start`
 - Environment: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
+## Database
+
+The schema lives in `supabase/migrations/` and is managed with the Supabase CLI (installed as a dev dependency). The
+first migration is a baseline pulled from production; later ones add changes on top.
+
+```bash
+pnpm exec supabase login
+pnpm exec supabase link --project-ref <project-ref>
+
+# Create a migration, write the SQL, then preview and apply it
+pnpm exec supabase migration new <name>
+pnpm exec supabase db push --remote --dry-run
+pnpm exec supabase db push --remote
+
+# Regenerate TypeScript types after every schema change
+pnpm db:types
+```
+
+Commands that target the hosted project need `--remote`; without it the CLI expects a local stack. Migrations are
+applied manually, not from CI.
+
 ## Status
 
 The platform is live and in active development. Known work in progress includes making public routes fully static with
