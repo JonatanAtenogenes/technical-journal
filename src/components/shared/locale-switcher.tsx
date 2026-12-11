@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from '@/i18n/navigation';
 import { useLocale } from 'next-intl';
 import { Button } from '@/components/ui/button';
-import { HEADING_INDEX } from '@/lib/constants/secret-keys';
+import { HEADING_INDEX } from '@/lib/constants/storage-keys';
 
 export default function LocaleSwitcher() {
   const router = useRouter();

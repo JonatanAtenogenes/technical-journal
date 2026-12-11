@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { TableOfContentsItem } from '@/components/case-study/table-of-contents';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ChevronUpIcon } from 'lucide-react';
-import { HEADING_INDEX } from '@/lib/constants/secret-keys';
+import { HEADING_INDEX } from '@/lib/constants/storage-keys';
 
 type FlatSection = { id: string; title: string };
 
@@ -86,13 +86,22 @@ export default function ReadingProgress({ items }: ReadingProgressProps) {
 
   // Restores reading position after a locale switch. LocaleSwitcher
   // stores the active heading's index in sessionStorage right before
-  // navigating; here we read it once on mount, jump to the matching
-  // heading in the newly rendered (translated) article, and clear it.
-  useEffect(() => {
-    const saved = sessionStorage.getItem(HEADING_INDEX);
+  // navigating; here we read it once, jump to the matching heading in
+  // the newly rendered (translated) article, and clear it.
+  //
+  // activeId isn't set here: the jump fires a scroll event, and the
+  // scroll listener above derives the active section from the real
+  // position, which keeps a single source of truth.
+  const hasRestoredRef = useRef(false);
 
+  useEffect(() => {
+    if (hasRestoredRef.current) return;
+    hasRestoredRef.current = true;
+
+    const saved = sessionStorage.getItem(HEADING_INDEX);
     if (saved === null) return;
 
+    sessionStorage.removeItem(HEADING_INDEX);
     const index = Number(saved);
 
     if (index === -1) {
@@ -100,19 +109,16 @@ export default function ReadingProgress({ items }: ReadingProgressProps) {
       // land back at the real top of the page instead of jumping to
       // the first heading, which would skip past the hero.
       window.scrollTo({ top: 0, behavior: 'instant' });
-    } else {
-      const target = sections[index];
-
-      if (target) {
-        const el = document.getElementById(target.id);
-        el?.scrollIntoView({ behavior: 'instant', block: 'start' });
-        setActiveId(target.id);
-      }
+      return;
     }
 
-    sessionStorage.removeItem(HEADING_INDEX);
-    // Intentionally run once on mount only.
-  }, []);
+    const target = sections[index];
+    if (target) {
+      document
+        .getElementById(target.id)
+        ?.scrollIntoView({ behavior: 'instant', block: 'start' });
+    }
+  }, [sections]);
 
   const activeTitle =
     sections.find((section) => section.id === activeId)?.title ?? '';

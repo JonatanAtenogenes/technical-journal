@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { softDeleteProject } from '../actions';
 import {
   AlertDialog,

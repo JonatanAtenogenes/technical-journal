@@ -25,28 +25,26 @@ export default function CaseStudyHero({ project }: { project: Project }) {
       <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
         {project.description}
       </p>
-      {
-        project.links && project.links.length > 0 && (
-          <div className={'flex gap-2 mt-4'}>
-            {project.links.map((link) => {
-              const Icon = link.icon ? iconMap[link.icon] : ExternalLink;
-              return (
-                <Button key={link.url} variant={'outline'} size={'sm'}>
-                  <a
-                    href={link.url}
-                    target={'_blank'}
-                    rel={'noopener noreferrer'}
-                    className={'flex items-center justify-center gap-2'}
-                  >
-                    <Icon className={'size-4'} />
-                    {link.label}
-                  </a>
-                </Button>
-              );
-            })}
-          </div>
-        )
-      }
+      {project.links && project.links.length > 0 && (
+        <div className={'flex gap-2 mt-4'}>
+          {project.links.map((link) => {
+            const Icon = link.icon ? iconMap[link.icon] : ExternalLink;
+            return (
+              <Button key={link.url} variant={'outline'} size={'sm'}>
+                <a
+                  href={link.url}
+                  target={'_blank'}
+                  rel={'noopener noreferrer'}
+                  className={'flex items-center justify-center gap-2'}
+                >
+                  <Icon className={'size-4'} />
+                  {link.label}
+                </a>
+              </Button>
+            );
+          })}
+        </div>
+      )}
       <div className="mt-8 flex flex-wrap gap-2">
         {project.tags.map((tag) => (
           <Badge key={tag} variant={'secondary'}>
@@ -55,7 +53,7 @@ export default function CaseStudyHero({ project }: { project: Project }) {
         ))}
       </div>
       <p className="mt-4 text-sm text-muted-foreground">
-        {t(project.status)} .{' '}
+        {t(project.status)} ·{' '}
         {formatProjectYears(project.startYear, project.endYear)}
       </p>
     </div>

@@ -1,164 +1,108 @@
-# Case Studies
+# Technical Journal
 
-> A personal platform for documenting software and data analysis projects.
+> A bilingual platform for documenting software and data projects as long-form technical case studies.
 
-_(Temporary name — may change later)_
+**Live:** https://technical-journal.onrender.com
 
-## Description
+## Why it exists
 
-**Case Studies** is a technical library where I document my projects professionally, explaining not only the final result but the entire development process: design decisions, architecture, problems encountered, and lessons learned.
+A portfolio answers _what did you build?_ This journal answers the question that matters more to engineers and technical
+recruiters: **how was it built, and why were those decisions made?**
 
-It is not a blog, a CMS, or a second portfolio. It exists to answer one specific question:
+Each case study documents the problem, context, architecture, implementation, trade-offs and lessons learned — including
+what didn't work the first time. The journal complements the [main portfolio](https://jonatan-portfolio.onrender.com)
+(Astro): the portfolio is the entry point, the journal is the depth.
 
-> **How do I work as an engineer, and how do I solve problems?**
+The platform's own evolution is documented as a six-part series inside the journal itself.
 
-## Relationship with the main portfolio
+## Principles
 
-This project works alongside my main portfolio (built with Astro), but each one serves a different purpose:
-
-|                       | Portfolio (Astro)                                                  | Case Studies (Next.js)                     |
-| --------------------- | ------------------------------------------------------------------ | ------------------------------------------ |
-| **Role**              | Entry point                                                        | Technical documentation                    |
-| **Goal**              | Quickly show who I am, my tech stack, experience, and contact info | Explain in depth how I solved each project |
-| **Style**             | Fast, clean, simple                                                | Focused on reading and understanding       |
-| **Links per project** | Demo, GitHub, Case Study                                           | —                                          |
-
-The visitor decides whether to go deeper only if they're interested.
-
-## Target audience
-
-- Recruiters
-- Engineers
-- Technical leads
-- Anyone interested in how I approach my work
-
-The site should be understandable even to someone who has never seen the original project.
-
-## Philosophy
-
-- **Content** is the protagonist; the interface only exists to support reading.
-- Navigation should feel closer to modern technical documentation than to a traditional blog.
-- The goal is not to impress with animations. The goal is to explain engineering.
-
-**Design references** (combined, not copied):
-
-- Medium — reading experience
-- Vercel Docs — cleanliness
-- GitHub Docs — documentation structure
-- Stripe Docs — organization
-
-## Architecture
-
-The platform is fully static. It does not use an API to fetch content; everything lives within the project itself.
-
-```
-content/
-├── employee-training/
-│   ├── metadata.ts
-│   ├── index.mdx
-│   └── images/
-│
-└── home-server/
-    ├── metadata.ts
-    ├── index.mdx
-    └── images/
-```
-
-### Separation of concerns
-
-**`metadata.ts`** — structured information (title, description, technologies, tags, GitHub link, cover image, date, status). Used to automatically build cards, filters, navigation, SEO, and related projects.
-
-**`index.mdx`** — pure content of the Case Study (explanation, images, code, diagrams, conclusions). It never contains site navigation logic.
-
-### Project types
-
-- **Simple project** — a single document (e.g., _Employee Training Analysis_): introduction, problem, development, results, lessons learned.
-- **Large project** — a single Case Study with multiple internal sections, even if it combines several technologies (e.g., _Home Server_ with React, .NET, Rust, Docker, Linux). No separate entries are created; the full story belongs to the same project.
-
-## Navigation
-
-There are only two views:
-
-1. **Home** — general hero, site description, list of Case Studies, tag filters, project cards.
-2. **Project page** — Hero, then MDX content, then footer. All navigation happens within the same page.
-
-### Project hero
-
-Shows only: name, short description, technologies, estimated reading time (planned for later), and date (optional). It should immediately answer: **what am I about to read?**
-
-### Content structure (MDX)
-
-A consistent structure, although not every project uses exactly the same sections:
-
-```
-Introduction
-Problem
-Objectives
-Architecture
-Implementation
-Results
-Lessons learned
-Next steps
-```
-
-### Table of contents
-
-Automatically generated from the MDX headings. Sticky on desktop, always visible, highlights the current section, and allows quick navigation.
-
-### Reading progress bar
-
-- **Desktop:** a fixed footer, discreet, always visible, shows approximate reading progress.
-- **Mobile:** a thin line below the header, no percentage shown, purely a visual reference.
-
-### Filters
-
-Based solely on tags pulled automatically from the metadata (e.g., React, Rust, .NET, SQL, Docker, Linux, Data, Backend, Frontend). There are no separate categories.
-
-## Components
-
-- `ProjectHero`
-- `ProjectCard`
-- `Tag`
-- `TableOfContents`
-- `ReadingProgress`
-- `ImageGallery`
-- `TechStack`
-- `CodeBlock`
-
-Every new component should benefit all Case Studies.
-
-## Design
-
-The top priority is readability. Excessive animations, complex backgrounds, and unnecessary decorative elements are avoided.
+- **Content first.** The interface exists to support reading, not to decorate it.
+- **Documentation-style navigation.** Closer to Vercel, GitHub or Stripe docs than to a blog.
+- **Incremental architecture.** Abstractions are introduced only after a real problem proves they're needed.
+- **Every feature must help explain a project better.** If it doesn't, it probably doesn't belong here.
 
 ## Tech stack
 
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-- shadcn/ui
-- MDX
-- next-themes
+| Area         | Tools                                                                   |
+|--------------|-------------------------------------------------------------------------|
+| Framework    | Next.js 16 (App Router, Turbopack), React 19, TypeScript                |
+| Styling      | Tailwind CSS v4, shadcn/ui on Base UI, next-themes                      |
+| Content      | MDX via `next-mdx-remote/rsc`, remark-gfm, rehype-slug, Expressive Code |
+| i18n         | next-intl (English and Spanish)                                         |
+| Data         | Supabase — Postgres, Auth, Storage, Row Level Security                  |
+| Validation   | Zod                                                                     |
+| Admin editor | CodeMirror with live MDX preview                                        |
+| Hosting      | Render (Web Service)                                                    |
 
-All content is static.
+## Architecture
 
-## Roadmap
+```
+Admin panel (/admin)  ──writes──▶  Supabase (Postgres + Storage)  ──reads──▶  Public site (/en, /es)
+  Server Actions + Zod              RLS: public read, admin write              Server Components + MDX
+```
 
-- [ ] **MVP** — Render MDX, metadata, project list, individual page.
-- [ ] **Stage 2** — Tags, improved design, hero, reusable components.
-- [ ] **Stage 3** — Table of contents, progress bar, scroll spy.
-- [ ] **Stage 4** — Search, series, related projects.
-- [ ] **Future** — Evaluated on a case-by-case basis.
+- **Content lives in Supabase**, not in the repository. Projects, series and images are created and edited from the
+  admin panel without a code change.
+- **Bilingual data model.** Locale-independent data (`projects`, `series`) is separated from translated data
+  (`project_i18n`, `series_i18n`), one row per locale. Every project and series requires both languages.
+- **Soft delete.** Hiding a project or series sets `deleted_at`; hiding a series also hides its active projects through
+  a database trigger.
+- **Images** are stored in Supabase Storage. Content images are referenced from MDX with `<ProjectImage slot="..." />`.
+- **Security.** RLS allows public reads of visible rows and restricts writes to the admin (`public.is_admin()`). Every
+  Server Action verifies the session and admin role with `requireAdmin()`.
+- **Two Supabase clients.** A cookie-aware client for the admin, and a cookie-free client for public reads, so public
+  pages don't depend on a session.
 
-Any new feature must answer one question: **does it help explain a project better?** If the answer is no, it probably doesn't belong in the project.
+## Project structure
 
-## Guiding principle
+```
+src/
+├── app/
+│   ├── [locale]/          # Public site: home, projects/[slug], series/[slug]
+│   └── admin/             # Admin panel: projects, series, images (Server Actions + Zod schemas)
+├── components/            # Case study, home, MDX and shared UI components
+├── i18n/                  # next-intl routing and request config
+├── lib/
+│   ├── supabase/          # Clients (server, static, browser), storage helpers, requireAdmin
+│   └── get-project-from-db.ts   # Public read adapters (DB rows → Project type)
+├── messages/              # UI translations (en.json, es.json)
+└── proxy.ts               # Locale routing + admin session protection
+```
 
-The platform doesn't exist to showcase projects. It exists to tell the story behind them.
+## Getting started
 
-Each Case Study should let anyone understand what problem I solved, how I arrived at the solution, what decisions I made, and what I learned along the way. That is the real value of the project, and what sets it apart from a traditional portfolio.
+**Requirements:** Node.js 20+, pnpm, and a Supabase project with the schema applied.
+
+```bash
+pnpm install
+cp .env.example .env.local   # then fill in your Supabase URL and publishable key
+pnpm dev
+```
+
+| Script       | Description                                                |
+|--------------|------------------------------------------------------------|
+| `pnpm dev`   | Start the development server                               |
+| `pnpm build` | Production build (queries Supabase to pre-generate routes) |
+| `pnpm start` | Serve the production build                                 |
+| `pnpm lint`  | Run ESLint                                                 |
+
+> The build reads from Supabase, so the environment variables must be available wherever `pnpm build` runs (locally, in
+> CI and on Render).
+
+## Deployment
+
+Deployed on Render as a **Web Service** (free plan), auto-deploying on every push to `main`.
+
+- Build: `pnpm install --frozen-lockfile; pnpm run build`
+- Start: `pnpm run start`
+- Environment: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+## Status
+
+The platform is live and in active development. Known work in progress includes making public routes fully static with
+on-demand revalidation, a CI pipeline, database migrations in the repository, and a JSON import for the admin panel.
 
 ## License
 
-_(To be defined)_
+To be defined.

@@ -37,5 +37,17 @@
     "in-progress": "En progreso",
     "paused": "Pausado",
     "archived": "Archivado"
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "description": "La página que buscas no existe o cambió de dirección.",
+    "backHome": "Volver al inicio"
+  },
+  "error": {
+    "title": "Algo salió mal",
+    "description": "No pudimos cargar esta página. Intenta de nuevo en un momento.",
+    "retry": "Intentar de nuevo",
+    "backHome": "Volver al inicio",
+    "reference": "Referencia: {digest}"
   }
 }

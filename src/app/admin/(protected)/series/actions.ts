@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { createSeriesSchema, type CreateSeriesInput } from './schema';
 import { requireAdmin } from '@/lib/supabase/require-admin';
+import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
 type ActionResult = { success: true } | { success: false; error: string };
 
@@ -55,6 +56,7 @@ export async function createSeries(
     return { success: false, error: i18nError.message };
   }
 
+  revalidatePublicSite();
   redirect(`/admin/series/${meta.slug}`);
 }
 
@@ -107,6 +109,7 @@ export async function updateSeries(
     return { success: false, error: i18nError.message };
   }
 
+  revalidatePublicSite();
   redirect(`/admin/series/${meta.slug}`);
 }
 
@@ -131,5 +134,6 @@ export async function softDeleteSeries(
   // No app-side cascade needed here: trg_cascade_series_soft_delete
   // (see Database Schema doc) hides every currently-active project in
   // this series automatically when its deleted_at goes NULL -> value.
+  revalidatePublicSite();
   redirect('/admin/series');
 }

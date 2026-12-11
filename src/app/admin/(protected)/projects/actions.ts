@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { createProjectSchema, type CreateProjectInput } from './schema';
 import { requireAdmin } from '@/lib/supabase/require-admin';
+import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
 type ActionResult = { success: true } | { success: false; error: string };
 
@@ -37,7 +38,8 @@ export async function createProject(
       start_year: meta.start_year ?? null,
       end_year: meta.end_year ?? null,
       series_id: meta.series_id || null,
-      part_number: meta.part_number ?? null,
+      // A part number only means something inside a series
+      part_number: meta.series_id ? (meta.part_number ?? null) : null,
       tags: meta.tags,
       links: meta.links,
     })
@@ -68,6 +70,7 @@ export async function createProject(
     return { success: false, error: i18nError.message };
   }
 
+  revalidatePublicSite();
   redirect(`/admin/projects/${meta.slug}`);
 }
 
@@ -93,6 +96,20 @@ export async function updateProject(
 
   const { meta, en, es } = parsed.data;
 
+  // Snapshot of the current row, used to restore it if the translations
+  // fail below. Stopgap until updates run in a real transaction (phase 4).
+  const { data: previous, error: previousError } = await supabase
+    .from('projects')
+    .select(
+      'slug, status, start_year, end_year, series_id, part_number, tags, links',
+    )
+    .eq('id', projectId)
+    .single();
+
+  if (previousError || !previous) {
+    return { success: false, error: 'Project not found.' };
+  }
+
   const { error: projectError } = await supabase
     .from('projects')
     .update({
@@ -101,7 +118,8 @@ export async function updateProject(
       start_year: meta.start_year ?? null,
       end_year: meta.end_year ?? null,
       series_id: meta.series_id || null,
-      part_number: meta.part_number ?? null,
+      // A part number only means something inside a series
+      part_number: meta.series_id ? (meta.part_number ?? null) : null,
       tags: meta.tags,
       links: meta.links,
       // updated_at is bumped automatically by trg_projects_updated_at,
@@ -131,9 +149,13 @@ export async function updateProject(
   );
 
   if (i18nError) {
+    // Manual rollback: put the project row back as it was so the project
+    // isn't left with new metadata (or a new slug) and old translations.
+    await supabase.from('projects').update(previous).eq('id', projectId);
     return { success: false, error: i18nError.message };
   }
 
+  revalidatePublicSite();
   redirect(`/admin/projects/${meta.slug}`);
 }
 
@@ -155,5 +177,6 @@ export async function softDeleteProject(
     return { success: false, error: error.message };
   }
 
+  revalidatePublicSite();
   redirect('/admin');
 }

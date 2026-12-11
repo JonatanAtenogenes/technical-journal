@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { Link } from '@/i18n/navigation';
 import ThemeToggle from '@/components/shared/theme-toggle';
 import { useLocale, useTranslations } from 'next-intl';
 import { portfolioUrls } from '@/lib/config/portfolio';
@@ -21,24 +21,24 @@ export default function Header() {
         <nav>
           <ul className="flex items-center gap-1 text-sm">
             <li>
-              <Link
-                href={'https://github.com/JonatanAtenogenes'}
+              <a
+                href="https://github.com/JonatanAtenogenes"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 {t('github')}
-              </Link>
+              </a>
             </li>
             <li>
-              <Link
+              <a
                 href={portfolioUrls[locale]}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-md px-3 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 {t('portfolio')}
-              </Link>
+              </a>
             </li>
             <li className="flex items-center ml-1 border-l pl-2">
               <LocaleSwitcher />

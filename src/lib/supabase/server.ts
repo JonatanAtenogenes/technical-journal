@@ -21,8 +21,8 @@ export async function createClient() {
             );
           } catch {
             // setAll was called from a Server Component, not a Server Action
-            // or Route Handler. This can be safely ignored if there is
-            // middleware refreshing the session (see middleware.ts below).
+            // or Route Handler. Safe to ignore: proxy.ts refreshes the
+            // session for /admin routes.
           }
         },
       },
