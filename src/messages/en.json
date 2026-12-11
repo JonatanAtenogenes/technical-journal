@@ -37,5 +37,17 @@
     "in-progress": "In Progress",
     "paused": "Paused",
     "archived": "Archived"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you're looking for doesn't exist or has moved.",
+    "backHome": "Back to home"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "description": "We couldn't load this page. Please try again in a moment.",
+    "retry": "Try again",
+    "backHome": "Back to home",
+    "reference": "Reference: {digest}"
   }
 }
