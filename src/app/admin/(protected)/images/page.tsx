@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { ContentImageRow } from './_components/content-images-manager';
 import { ImagesPageClient } from './_components/images-page-client';
+import { hasSlotKey } from '@/lib/content/images';
 
 export default async function AdminImagesPage() {
   const supabase = await createClient();
@@ -32,7 +33,7 @@ export default async function AdminImagesPage() {
   const defaultProjectId = projectsData?.[0]?.id ?? null;
 
   const imagesByProject: Record<string, ContentImageRow[]> = {};
-  for (const image of imagesData ?? []) {
+  for (const image of (imagesData ?? []).filter(hasSlotKey)) {
     if (!image.project_id) continue;
     if (!imagesByProject[image.project_id])
       imagesByProject[image.project_id] = [];

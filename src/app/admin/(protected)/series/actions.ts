@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createSeriesSchema, type CreateSeriesInput } from './schema';
+import { createSeriesSchema, type CreateSeriesInput } from '@/lib/content/series/schema';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 

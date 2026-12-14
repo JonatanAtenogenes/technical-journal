@@ -1,4 +1,5 @@
 import { revalidatePath } from 'next/cache';
+import 'server-only';
 
 // Marks every public page (all locales: home, projects, series) as stale,
 // so each one regenerates on its next visit.

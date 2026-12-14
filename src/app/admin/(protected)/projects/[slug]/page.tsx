@@ -68,15 +68,16 @@ export default async function EditProjectPage({
           meta: {
             slug: project.slug,
             status: project.status,
-            start_year: project.start_year ?? undefined,
+            start_year: project.start_year,
             end_year: project.end_year ?? undefined,
             series_id: project.series_id ?? undefined,
             part_number: project.part_number ?? undefined,
             tags: project.tags ?? [],
             links: project.links ?? [],
           },
-          en: en ?? emptyContent,
-          es: es ?? emptyContent,
+          // category is nullable in the DB; the form's input wants a string.
+          en: en ? { ...en, category: en.category ?? '' } : emptyContent,
+          es: es ? { ...es, category: es.category ?? '' } : emptyContent,
           cover: cover,
         }}
       />

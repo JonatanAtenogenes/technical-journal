@@ -9,6 +9,7 @@ import {
   createMdxComponents,
 } from '@/components/mdx/project-image';
 import { requireAdmin } from '@/lib/supabase/require-admin';
+import { hasSlotKey } from '@/lib/content/images';
 
 type PreviewResult =
   | { content: ReactNode; error?: undefined }
@@ -57,7 +58,7 @@ export async function renderMdxPreview(
         .select('slot_key, storage_path, width, height, alt, caption')
         .eq('project_id', projectId)
         .eq('kind', 'content');
-      images = data ?? [];
+      images = (data ?? []).filter(hasSlotKey);
     }
 
     const { content } = await compileMDX({
