@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import 'server-only';
 
 // Verifies on the server that the caller has a valid session AND is the
 // admin. Server Actions are public HTTP endpoints, so every action under

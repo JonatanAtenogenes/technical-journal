@@ -8,7 +8,8 @@ import {
 } from '@/lib/types/project';
 import { Locale } from 'next-intl';
 import { getImagePublicUrl } from '@/lib/supabase/storage';
-import { SupabaseClient } from '@supabase/supabase-js';
+import type { TypedSupabaseClient } from '@/lib/supabase/types';
+import 'server-only';
 
 export type DbProjectResult = {
   project: Project;
@@ -34,7 +35,7 @@ function throwQueryError(context: string, error: { message: string }): never {
 // pages (session-aware client) and from generateStaticParams (static,
 // cookie-free client). The caller decides which one applies.
 export async function getProjectFromDb(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
   locale: Locale,
   slug: string,
 ): Promise<DbProjectResult | null> {
@@ -101,7 +102,7 @@ export async function getProjectFromDb(
 // Always called with the static, cookie-free client, since
 // generateStaticParams has no request context to read a session from.
 export async function getProjectSlugFromDb(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
 ): Promise<string[]> {
   const { data, error } = await supabase
     .from('projects')
@@ -121,7 +122,7 @@ export async function getProjectSlugFromDb(
 // they're listed inside their series instead. No status filtering —
 // every status (completed, in-progress, paused, archived) is public.
 export async function getProjectsFromDb(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
   locale: Locale,
 ): Promise<Project[]> {
   const { data, error } = await supabase
@@ -184,7 +185,7 @@ export async function getProjectsFromDb(
 // Jonatan chose for ordering series among themselves, since series.start_year
 // doesn't exist (start_year lives on projects, per the schema).
 export async function getSeriesFromDb(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
   locale: Locale,
 ): Promise<Series[]> {
   const { data, error } = await supabase
@@ -241,7 +242,7 @@ export async function getSeriesFromDb(
 // part_number — reuses the same Project shape as getProjectFromDb so
 // ProjectCard works unchanged inside the series detail page.
 export async function getSeriesBySlug(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
   locale: Locale,
   slug: string,
 ): Promise<SeriesDetail | null> {
@@ -322,7 +323,7 @@ export async function getSeriesBySlug(
 // Used by generateStaticParams on the series detail route — only
 // pre-renders series that actually exist and aren't hidden.
 export async function getSeriesSlugsFromDb(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
 ): Promise<string[]> {
   const { data, error } = await supabase
     .from('series')

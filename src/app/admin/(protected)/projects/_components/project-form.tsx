@@ -29,7 +29,8 @@ import {
   updateProject,
 } from '@/app/admin/(protected)/projects/actions';
 import { renderMdxPreview } from '@/app/admin/(protected)/projects/preview-actions';
-import type { CreateProjectInput } from '@/app/admin/(protected)/projects/schema';
+import type { CreateProjectInput } from '@/lib/content/projects/schema';
+import { LINK_ICONS, type LinkIcon } from '@/lib/content/projects/constants';
 import { DeleteProjectButton } from './delete-project-button';
 import { CoverImageUploader } from './cover-image-uploader';
 
@@ -43,7 +44,7 @@ const emptyLocaleContent: LocaleContent = {
   mdx_content: '',
 };
 
-type LinkEntry = { label: string; url: string; icon: string };
+type LinkEntry = { label: string; url: string; icon: LinkIcon };
 
 type ProjectFormProps = {
   seriesOptions: { id: string; label: string }[];
@@ -89,11 +90,7 @@ const STATUS_ITEMS = [
   { label: 'Archived', value: 'archived' },
 ];
 
-const ICON_ITEMS = [
-  { label: 'github', value: 'github' },
-  { label: 'globe', value: 'globe' },
-  { label: 'external-link', value: 'external-link' },
-];
+const ICON_ITEMS = LINK_ICONS.map((icon) => ({ label: icon, value: icon }));
 
 // Select item value for "no series". The form state keeps '' for that
 // case; this sentinel only exists so the option can be picked in the UI.
@@ -157,6 +154,7 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
   function validateStep(current: number): string | null {
     if (current === 0) {
       if (!slug.trim()) return 'Slug is required.';
+      if (!startYear.trim()) return 'Start year is required.';
     }
     if (current === 1) {
       if (!en.title.trim() || !en.description.trim()) {
@@ -198,7 +196,8 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
       meta: {
         slug,
         status,
-        start_year: startYear ? Number(startYear) : undefined,
+        // validateStep(0) guarantees a value; Zod re-checks it on the server.
+        start_year: Number(startYear),
         end_year: endYear ? Number(endYear) : undefined,
         series_id: sanitizedSeriesId,
         part_number:
@@ -559,16 +558,18 @@ function BasicInfoStep({
               />
               <Select
                 value={link.icon}
-                onValueChange={(v) => updateLink(i, { icon: v ?? '' })}
+                onValueChange={(v) => v && updateLink(i, { icon: v })}
                 items={ICON_ITEMS}
               >
                 <SelectTrigger className="sm:w-28">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="github">github</SelectItem>
-                  <SelectItem value="globe">globe</SelectItem>
-                  <SelectItem value="external-link">external-link</SelectItem>
+                  {LINK_ICONS.map((icon) => (
+                    <SelectItem key={icon} value={icon}>
+                      {icon}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               <Button

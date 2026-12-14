@@ -1,7 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createProjectSchema, type CreateProjectInput } from './schema';
+import { createProjectSchema, type CreateProjectInput } from '@/lib/content/projects/schema';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
@@ -35,7 +35,7 @@ export async function createProject(
     .insert({
       slug: meta.slug,
       status: meta.status,
-      start_year: meta.start_year ?? null,
+      start_year: meta.start_year,
       end_year: meta.end_year ?? null,
       series_id: meta.series_id || null,
       // A part number only means something inside a series
@@ -115,7 +115,7 @@ export async function updateProject(
     .update({
       slug: meta.slug,
       status: meta.status,
-      start_year: meta.start_year ?? null,
+      start_year: meta.start_year,
       end_year: meta.end_year ?? null,
       series_id: meta.series_id || null,
       // A part number only means something inside a series

@@ -11,7 +11,7 @@ import {
   updateSeries,
 } from '@/app/admin/(protected)/series/actions';
 import { DeleteSeriesButton } from '@/app/admin/(protected)/series/_components/delete-series-button';
-import type { CreateSeriesInput } from '@/app/admin/(protected)/series/schema';
+import type { CreateSeriesInput } from '@/lib/content/series/schema';
 
 type LocaleContent = CreateSeriesInput['en'];
 const emptyLocaleContent: LocaleContent = { title: '', description: '' };
