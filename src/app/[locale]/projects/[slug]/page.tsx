@@ -17,6 +17,7 @@ import {
 } from '@/lib/get-project-from-db';
 import { createStaticClient } from '@/lib/supabase/static';
 import { createMdxComponents } from '@/components/mdx/project-image';
+import { hasSlotKey } from '@/lib/content/images';
 import { setRequestLocale } from 'next-intl/server';
 
 type ProjectPageProps = {
@@ -91,7 +92,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
             <MDXRemote
               source={mdxContent}
               components={createMdxComponents(
-                contentImages ?? [],
+                (contentImages ?? []).filter(hasSlotKey),
                 locale as 'en' | 'es',
               )}
               options={{

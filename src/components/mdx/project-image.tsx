@@ -1,12 +1,13 @@
 import { getImagePublicUrl } from '@/lib/supabase/storage';
+import type { LocalizedText } from '@/lib/content/database';
 
 export type ContentImage = {
   slot_key: string;
   storage_path: string;
   width: number | null;
   height: number | null;
-  alt: { en?: string; es?: string } | null;
-  caption: { en?: string; es?: string };
+  alt: LocalizedText;
+  caption: LocalizedText | null;
 };
 
 // MDX custom components can't fetch their own data or receive extra

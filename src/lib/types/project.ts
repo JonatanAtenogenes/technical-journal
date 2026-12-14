@@ -1,9 +1,11 @@
-export type ProjectStatus = 'completed' | 'in-progress' | 'paused' | 'archived';
+import type { LinkIcon, ProjectStatus } from '@/lib/content/projects/constants';
+
+export type { ProjectStatus };
 
 export type ProjectLink = {
   label: string;
   url: string;
-  icon?: 'github' | 'external-link' | 'globe';
+  icon?: LinkIcon;
 };
 
 export type ProjectMeta = {
