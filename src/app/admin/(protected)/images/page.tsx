@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { ContentImageRow } from './_components/content-images-manager';
 import { ImagesPageClient } from './_components/images-page-client';
-import { hasSlotKey } from '@/lib/content/images';
+import { listContentImages } from '@/lib/content/images/queries';
 
 export default async function AdminImagesPage() {
   const supabase = await createClient();
@@ -9,18 +9,14 @@ export default async function AdminImagesPage() {
   // Fetch everything up front (projects + all their content images) so
   // switching the project dropdown is instant, no extra round trip.
   // Fine at this scale (single-author portfolio, a handful of projects).
-  const [{ data: projectsData }, { data: imagesData }] = await Promise.all([
+  const [{ data: projectsData }, images] = await Promise.all([
     supabase
       .from('projects')
       .select('id, slug, created_at, project_i18n!inner ( title )')
       .is('deleted_at', null)
       .eq('project_i18n.locale', 'en')
       .order('created_at', { ascending: false }),
-    supabase
-      .from('images')
-      .select('id, storage_path, slot_key, width, height, alt, project_id')
-      .eq('kind', 'content')
-      .order('position', { ascending: true, nullsFirst: false }),
+    listContentImages(supabase),
   ]);
 
   const projects = (projectsData ?? []).map((p) => ({
@@ -33,7 +29,7 @@ export default async function AdminImagesPage() {
   const defaultProjectId = projectsData?.[0]?.id ?? null;
 
   const imagesByProject: Record<string, ContentImageRow[]> = {};
-  for (const image of (imagesData ?? []).filter(hasSlotKey)) {
+  for (const image of images) {
     if (!image.project_id) continue;
     if (!imagesByProject[image.project_id])
       imagesByProject[image.project_id] = [];

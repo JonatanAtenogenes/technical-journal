@@ -14,7 +14,7 @@ import { routing } from '@/i18n/routing';
 import { getProject, getProjectSlugs } from '@/lib/content/projects/queries';
 import { createStaticClient } from '@/lib/supabase/static';
 import { createMdxComponents } from '@/components/mdx/project-image';
-import { hasSlotKey } from '@/lib/content/images';
+import { getContentImages } from '@/lib/content/images/queries';
 import { setRequestLocale } from 'next-intl/server';
 
 type ProjectPageProps = {
@@ -56,15 +56,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   // Content images referenced inside this project's MDX via
   // <ProjectImage slot="..." /> — fetched once, resolved in-memory by
   // the components factory (see components/mdx/project-image.tsx).
-  const { data: contentImages, error: imagesError } = await supabase
-    .from('images')
-    .select('slot_key, storage_path, width, height, alt, caption')
-    .eq('project_id', projectId)
-    .eq('kind', 'content');
-
-  if (imagesError) {
-    throw new Error(`Failed to load content images: ${imagesError.message}`);
-  }
+  const contentImages = await getContentImages(supabase, projectId);
 
   const tableOfContents = getTableOfContents(mdxContent);
 
@@ -88,10 +80,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
           <article className="prose dark:prose-invert max-w-3xl">
             <MDXRemote
               source={mdxContent}
-              components={createMdxComponents(
-                (contentImages ?? []).filter(hasSlotKey),
-                locale,
-              )}
+              components={createMdxComponents(contentImages, locale)}
               options={{
                 mdxOptions: {
                   remarkPlugins: [remarkGfm],
