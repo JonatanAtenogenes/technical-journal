@@ -1,4 +1,4 @@
-import { getSeriesFromDb } from '@/lib/get-project-from-db';
+import { getSeriesList } from '@/lib/content/series/queries';
 import { createStaticClient } from '@/lib/supabase/static';
 import SeriesCard from '@/components/home/series-card';
 import { getTranslations, getLocale } from 'next-intl/server';
@@ -8,7 +8,7 @@ export default async function Series() {
   const t = await getTranslations('series');
 
   const supabase = createStaticClient();
-  const seriesList = await getSeriesFromDb(supabase, locale);
+  const seriesList = await getSeriesList(supabase, locale);
 
   if (seriesList.length === 0) {
     // No series yet — don't render an empty section header with

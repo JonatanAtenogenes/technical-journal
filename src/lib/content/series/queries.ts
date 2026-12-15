@@ -1,0 +1,93 @@
+import 'server-only';
+import type { Locale } from 'next-intl';
+import type { TypedSupabaseClient } from '@/lib/supabase/types';
+import type { Series, SeriesDetail } from '@/lib/types/project';
+import { throwQueryError } from '@/lib/content/errors';
+import { pickTranslation } from '@/lib/content/i18n';
+import { toProject } from '@/lib/content/projects/mappers';
+import { PROJECT_CARD_COLUMNS } from '@/lib/content/projects/queries';
+import { toSeries, toSeriesDetail } from './mappers';
+
+const SERIES_LIST_COLUMNS = `
+  slug, tags,
+  series_i18n ( locale, title, description ),
+  projects ( part_number, start_year )
+` as const;
+
+// Parts reuse the project card select, so ProjectCard renders them
+// exactly like standalone projects.
+const SERIES_DETAIL_COLUMNS = `
+  slug, tags,
+  series_i18n ( locale, title, description ),
+  projects ( part_number, ${PROJECT_CARD_COLUMNS} )
+` as const;
+
+// Visible series for the home page, newest first by their part 1.
+export async function getSeriesList(
+  supabase: TypedSupabaseClient,
+  locale: Locale,
+): Promise<Series[]> {
+  const { data, error } = await supabase
+    .from('series')
+    .select(SERIES_LIST_COLUMNS)
+    .is('deleted_at', null)
+    // Filters the embedded parts, not the series: hidden parts don't
+    // count, but a series with only hidden parts is still returned.
+    .is('projects.deleted_at', null);
+
+  if (error) throwQueryError('Failed to load series', error);
+
+  return data
+    .flatMap((row) => {
+      const i18n = pickTranslation(row.series_i18n, locale);
+      return i18n ? [toSeries(row, i18n)] : [];
+    })
+    .sort((a, b) => b.startYear - a.startYear);
+}
+
+// One visible series with its visible parts in reading order.
+export async function getSeries(
+  supabase: TypedSupabaseClient,
+  locale: Locale,
+  slug: string,
+): Promise<SeriesDetail | null> {
+  const { data, error } = await supabase
+    .from('series')
+    .select(SERIES_DETAIL_COLUMNS)
+    .eq('slug', slug)
+    .is('deleted_at', null)
+    .is('projects.deleted_at', null)
+    // nullsFirst keeps today's behaviour: a part without a number
+    // sorts before part 1.
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
+    .maybeSingle();
+
+  if (error) throwQueryError(`Failed to load series "${slug}"`, error);
+  if (!data) return null;
+
+  const i18n = pickTranslation(data.series_i18n, locale);
+  if (!i18n) return null;
+
+  const parts = data.projects.flatMap((part) => {
+    const partI18n = pickTranslation(part.project_i18n, locale);
+    return partI18n
+      ? [{ project: toProject(part, partI18n), partNumber: part.part_number }]
+      : [];
+  });
+
+  return toSeriesDetail(data, i18n, parts);
+}
+
+// Slugs for generateStaticParams. Called with the static client.
+export async function getSeriesSlugs(
+  supabase: TypedSupabaseClient,
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('series')
+    .select('slug')
+    .is('deleted_at', null);
+
+  if (error) throwQueryError('Failed to load series slugs', error);
+
+  return data.map((row) => row.slug);
+}
