@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
-import { ContentImageRow } from './_components/content-images-manager';
+import type { ContentImageRow } from './_components/content-images-manager';
+import { listProjectOptions } from '@/lib/content/projects/queries';
 import { ImagesPageClient } from './_components/images-page-client';
 import { listContentImages } from '@/lib/content/images/queries';
 
@@ -9,24 +10,14 @@ export default async function AdminImagesPage() {
   // Fetch everything up front (projects + all their content images) so
   // switching the project dropdown is instant, no extra round trip.
   // Fine at this scale (single-author portfolio, a handful of projects).
-  const [{ data: projectsData }, images] = await Promise.all([
-    supabase
-      .from('projects')
-      .select('id, slug, created_at, project_i18n!inner ( title )')
-      .is('deleted_at', null)
-      .eq('project_i18n.locale', 'en')
-      .order('created_at', { ascending: false }),
+  const [projects, images] = await Promise.all([
+    listProjectOptions(supabase),
     listContentImages(supabase),
   ]);
 
-  const projects = (projectsData ?? []).map((p) => ({
-    id: p.id,
-    label: p.project_i18n[0]?.title ?? p.slug,
-  }));
-
-  // Most recently created project is first (order by created_at desc
-  // above), so it's the natural default selection.
-  const defaultProjectId = projectsData?.[0]?.id ?? null;
+  // Most recently created project is first, so it's the natural default
+  // selection.
+  const defaultProjectId = projects[0]?.id ?? null;
 
   const imagesByProject: Record<string, ContentImageRow[]> = {};
   for (const image of images) {

@@ -4,7 +4,11 @@ import type { TypedSupabaseClient } from '@/lib/supabase/types';
 import type { Project } from '@/lib/types/project';
 import { throwQueryError } from '@/lib/content/errors';
 import { pickTranslation } from '@/lib/content/i18n';
-import { toProject } from './mappers';
+import {
+  toAdminProjectListItem,
+  toProject,
+  toProjectFormData,
+} from './mappers';
 
 // Selects live next to the functions that use them. `as const` keeps the
 // literal type, which is what lets supabase-js infer the row shape.
@@ -89,4 +93,70 @@ export async function getProjectSlugs(
   if (error) throwQueryError('Failed to load project slugs', error);
 
   return data.map((row) => row.slug);
+}
+
+// ---- Admin reads (session client) ----
+
+const ADMIN_PROJECT_LIST_COLUMNS = `
+  id, slug, status, updated_at,
+  series:series_id ( slug ),
+  project_i18n!inner ( title )
+` as const;
+
+const PROJECT_EDIT_COLUMNS = `
+  id, slug, status, start_year, end_year, series_id, part_number, tags, links,
+  cover:cover_image_id ( id, storage_path, width, height, alt ),
+  project_i18n ( locale, title, description, category, part_tags, mdx_content )
+` as const;
+
+// Visible projects for the admin list, last edited first.
+export async function listProjectsForAdmin(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select(ADMIN_PROJECT_LIST_COLUMNS)
+    .is('deleted_at', null)
+    // With !inner, this keeps only projects that have an English row,
+    // and embeds just that row.
+    .eq('project_i18n.locale', 'en')
+    .order('updated_at', { ascending: false });
+
+  if (error) throwQueryError('Failed to load projects', error);
+
+  return data.map(toAdminProjectListItem);
+}
+
+// { id, label } pairs for project pickers, newest first.
+export async function listProjectOptions(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('id, slug, project_i18n!inner ( title )')
+    .is('deleted_at', null)
+    .eq('project_i18n.locale', 'en')
+    .order('created_at', { ascending: false });
+
+  if (error) throwQueryError('Failed to load project options', error);
+
+  return data.map((row) => ({
+    id: row.id,
+    label: row.project_i18n[0]?.title ?? row.slug,
+  }));
+}
+
+// A visible project shaped for the edit form, or null if it doesn't
+// exist. Unlike .single(), maybeSingle() keeps "not found" (null) apart
+// from a failed query (error), so only the first becomes a 404.
+export async function getProjectForEdit(
+  supabase: TypedSupabaseClient,
+  slug: string,
+) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select(PROJECT_EDIT_COLUMNS)
+    .eq('slug', slug)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error) throwQueryError(`Failed to load project "${slug}"`, error);
+
+  return data ? toProjectFormData(data) : null;
 }

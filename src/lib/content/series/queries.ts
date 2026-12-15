@@ -91,3 +91,24 @@ export async function getSeriesSlugs(
 
   return data.map((row) => row.slug);
 }
+
+// ---- Admin reads (session client) ----
+
+// { id, label } pairs for the series picker in the project form.
+// Throws instead of returning [] on failure: an empty picker would let
+// a part be saved as standalone by accident.
+export async function listSeriesOptions(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('series')
+    .select('id, slug, series_i18n!inner ( title )')
+    .is('deleted_at', null)
+    .eq('series_i18n.locale', 'en')
+    .order('slug');
+
+  if (error) throwQueryError('Failed to load series options', error);
+
+  return data.map((row) => ({
+    id: row.id,
+    label: row.series_i18n[0]?.title ?? row.slug,
+  }));
+}
