@@ -11,39 +11,11 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { DeleteSeriesButton } from '@/app/admin/(protected)/series/_components/delete-series-button';
-
-type SeriesRow = {
-  id: string;
-  slug: string;
-  series_i18n: { title: string }[];
-  projects: { id: string }[];
-};
+import { listSeriesForAdmin } from '@/lib/content/series/queries';
 
 export default async function AdminSeriesPage() {
   const supabase = await createClient();
-
-  const { data: series, error } = await supabase
-    .from('series')
-    .select(
-      `
-      id,
-      slug,
-      series_i18n!inner ( title ),
-      projects ( id )
-    `,
-    )
-    .is('deleted_at', null)
-    .eq('series_i18n.locale', 'en')
-    .order('slug')
-    .returns<SeriesRow[]>();
-
-  if (error) {
-    return (
-      <div className="text-sm text-destructive">
-        Failed to load series: {error.message}
-      </div>
-    );
-  }
+  const series = await listSeriesForAdmin(supabase);
 
   return (
     <div className="space-y-6">
@@ -63,10 +35,8 @@ export default async function AdminSeriesPage() {
         {series.map((s) => (
           <div key={s.id} className="rounded-lg border p-4 space-y-2">
             <div className="flex items-start justify-between gap-2">
-              <span className="font-medium">
-                {s.series_i18n[0]?.title ?? s.slug}
-              </span>
-              <Badge variant="outline">{s.projects.length} parts</Badge>
+              <span className="font-medium">{s.title}</span>
+              <Badge variant="outline">{s.partCount} parts</Badge>
             </div>
             <p className="text-sm text-muted-foreground">{s.slug}</p>
             <div className="flex items-center justify-between pt-1">
@@ -80,7 +50,7 @@ export default async function AdminSeriesPage() {
               </Button>
               <DeleteSeriesButton
                 seriesId={s.id}
-                seriesTitle={s.series_i18n[0]?.title ?? s.slug}
+                seriesTitle={s.title}
                 variant="icon"
               />
             </div>
@@ -101,12 +71,10 @@ export default async function AdminSeriesPage() {
         <TableBody>
           {series.map((s) => (
             <TableRow key={s.id}>
-              <TableCell className="font-medium">
-                {s.series_i18n[0]?.title ?? s.slug}
-              </TableCell>
+              <TableCell className="font-medium">{s.title}</TableCell>
               <TableCell className="text-muted-foreground">{s.slug}</TableCell>
               <TableCell>
-                <Badge variant="outline">{s.projects.length}</Badge>
+                <Badge variant="outline">{s.partCount}</Badge>
               </TableCell>
               <TableCell className="text-right">
                 <div className="flex items-center justify-end gap-1">
@@ -120,7 +88,7 @@ export default async function AdminSeriesPage() {
                   </Button>
                   <DeleteSeriesButton
                     seriesId={s.id}
-                    seriesTitle={s.series_i18n[0]?.title ?? s.slug}
+                    seriesTitle={s.title}
                     variant="icon"
                   />
                 </div>

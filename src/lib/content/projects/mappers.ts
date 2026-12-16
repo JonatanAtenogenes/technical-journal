@@ -1,0 +1,118 @@
+import type { TableRow } from '@/lib/content/database';
+import type { Project } from '@/lib/types/project';
+import { getImagePublicUrl } from '@/lib/supabase/storage';
+import { pickTranslation } from '@/lib/content/i18n';
+
+// Columns toProject reads. Any select that provides them (home list,
+// detail page, parts inside a series) can reuse the mapper; dropping one
+// from a select makes the call site fail to compile.
+export type ProjectCardRow = Pick<
+  TableRow<'projects'>,
+  'slug' | 'status' | 'start_year' | 'end_year' | 'tags' | 'links'
+> & {
+  cover: Pick<TableRow<'images'>, 'storage_path'> | null;
+};
+
+export type ProjectTranslationRow = Pick<
+  TableRow<'project_i18n'>,
+  'title' | 'description' | 'category'
+>;
+
+export function toProject(
+  row: ProjectCardRow,
+  i18n: ProjectTranslationRow,
+): Project {
+  return {
+    slug: row.slug,
+    cover: row.cover ? getImagePublicUrl(row.cover.storage_path) : '',
+    tags: row.tags,
+    status: row.status,
+    startYear: row.start_year,
+    endYear: row.end_year ?? undefined,
+    links: row.links,
+    title: i18n.title,
+    category: i18n.category ?? '',
+    description: i18n.description,
+  };
+}
+
+// ---- Admin ----
+
+export type AdminProjectListRow = Pick<
+  TableRow<'projects'>,
+  'id' | 'slug' | 'status' | 'updated_at'
+> & {
+  series: Pick<TableRow<'series'>, 'slug'> | null;
+  project_i18n: Pick<TableRow<'project_i18n'>, 'title'>[];
+};
+
+export function toAdminProjectListItem(row: AdminProjectListRow) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    status: row.status,
+    updatedAt: row.updated_at,
+    seriesSlug: row.series?.slug ?? null,
+    // The admin always shows the English title; the query only returns
+    // projects that have one, the slug is just a safety net.
+    title: row.project_i18n[0]?.title ?? row.slug,
+  };
+}
+
+type ProjectEditTranslationRow = Pick<
+  TableRow<'project_i18n'>,
+  'locale' | 'title' | 'description' | 'category' | 'part_tags' | 'mdx_content'
+>;
+
+export type ProjectEditRow = Pick<
+  TableRow<'projects'>,
+  | 'id'
+  | 'slug'
+  | 'status'
+  | 'start_year'
+  | 'end_year'
+  | 'series_id'
+  | 'part_number'
+  | 'tags'
+  | 'links'
+> & {
+  cover: Pick<
+    TableRow<'images'>,
+    'id' | 'storage_path' | 'width' | 'height' | 'alt'
+  > | null;
+  project_i18n: ProjectEditTranslationRow[];
+};
+
+// The form's inputs are controlled, so every field needs a string or an
+// array, never null. A missing translation becomes an empty one the
+// author can fill in.
+function toFormTranslation(row: ProjectEditTranslationRow | undefined) {
+  return {
+    title: row?.title ?? '',
+    description: row?.description ?? '',
+    category: row?.category ?? '',
+    part_tags: row?.part_tags ?? [],
+    mdx_content: row?.mdx_content ?? '',
+  };
+}
+
+// Shapes a project row into the edit form's initialData. Optional
+// fields go from null (database) to undefined (form/Zod input).
+export function toProjectFormData(row: ProjectEditRow) {
+  return {
+    id: row.id,
+    meta: {
+      slug: row.slug,
+      status: row.status,
+      start_year: row.start_year,
+      end_year: row.end_year ?? undefined,
+      series_id: row.series_id ?? undefined,
+      part_number: row.part_number ?? undefined,
+      tags: row.tags,
+      links: row.links,
+    },
+    en: toFormTranslation(pickTranslation(row.project_i18n, 'en')),
+    es: toFormTranslation(pickTranslation(row.project_i18n, 'es')),
+    cover: row.cover,
+  };
+}
