@@ -53,6 +53,8 @@ Admin panel (/admin)  ──writes──▶  Supabase (Postgres + Storage)  ─�
   Server Action verifies the session and admin role with `requireAdmin()`.
 - **Two Supabase clients.** A cookie-aware client for the admin, and a cookie-free client for public reads, so public
   pages don't depend on a session.
+- **Content layer.** Pages don't query Supabase directly. Each entity has a `queries.ts` (the selects, typed from the
+  database) and a `mappers.ts` (rows into the shapes pages and forms use) under `src/lib/content/`.
 
 ## Project structure
 
@@ -60,19 +62,22 @@ Admin panel (/admin)  ──writes──▶  Supabase (Postgres + Storage)  ─�
 src/
 ├── app/
 │   ├── [locale]/          # Public site: home, projects/[slug], series/[slug]
-│   └── admin/             # Admin panel: projects, series, images (Server Actions + Zod schemas)
+│   └── admin/             # Admin panel: projects, series, images (pages and Server Actions)
 ├── components/            # Case study, home, MDX and shared UI components
 ├── i18n/                  # next-intl routing and request config
 ├── lib/
-│   ├── supabase/          # Clients (server, static, browser), storage helpers, requireAdmin
-│   └── get-project-from-db.ts   # Public read adapters (DB rows → Project type)
+│   ├── content/           # Database types, Zod schemas, queries and mappers
+│   │   ├── projects/      # constants, schema, queries, mappers
+│   │   ├── series/        # schema, queries, mappers
+│   │   └── images/        # queries
+│   └── supabase/          # Clients (server, static, browser), storage helpers, requireAdmin
 ├── messages/              # UI translations (en.json, es.json)
 └── proxy.ts               # Locale routing + admin session protection
 ```
 
 ## Getting started
 
-**Requirements:** Node.js 20+, pnpm, and a Supabase project with the schema applied.
+**Requirements:** Node.js 22, pnpm 12 (pinned in `package.json`), and a Supabase project with the schema applied.
 
 ```bash
 pnpm install
