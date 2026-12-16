@@ -6,7 +6,12 @@ import { throwQueryError } from '@/lib/content/errors';
 import { pickTranslation } from '@/lib/content/i18n';
 import { toProject } from '@/lib/content/projects/mappers';
 import { PROJECT_CARD_COLUMNS } from '@/lib/content/projects/queries';
-import { toSeries, toSeriesDetail } from './mappers';
+import {
+  toAdminSeriesListItem,
+  toSeries,
+  toSeriesDetail,
+  toSeriesFormData,
+} from './mappers';
 
 const SERIES_LIST_COLUMNS = `
   slug, tags,
@@ -93,6 +98,55 @@ export async function getSeriesSlugs(
 }
 
 // ---- Admin reads (session client) ----
+
+const ADMIN_SERIES_LIST_COLUMNS = `
+  id, slug,
+  series_i18n!inner ( title ),
+  projects ( id )
+` as const;
+
+const SERIES_EDIT_COLUMNS = `
+  id, slug, tags,
+  series_i18n ( locale, title, description ),
+  projects ( slug, part_number, project_i18n ( locale, title ) )
+` as const;
+
+// Visible series for the admin list, with their count of visible parts.
+export async function listSeriesForAdmin(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('series')
+    .select(ADMIN_SERIES_LIST_COLUMNS)
+    .is('deleted_at', null)
+    .eq('series_i18n.locale', 'en')
+    // Hidden parts don't count: before, the list counted them too.
+    .is('projects.deleted_at', null)
+    .order('slug');
+
+  if (error) throwQueryError('Failed to load series', error);
+
+  return data.map(toAdminSeriesListItem);
+}
+
+// A visible series shaped for the edit form, with its visible parts in
+// reading order, or null if it doesn't exist. Hidden parts belong in the
+// future trash view (phase 6.5), not in the main edit screen.
+export async function getSeriesForEdit(
+  supabase: TypedSupabaseClient,
+  slug: string,
+) {
+  const { data, error } = await supabase
+    .from('series')
+    .select(SERIES_EDIT_COLUMNS)
+    .eq('slug', slug)
+    .is('deleted_at', null)
+    .is('projects.deleted_at', null)
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
+    .maybeSingle();
+
+  if (error) throwQueryError(`Failed to load series "${slug}"`, error);
+
+  return data ? toSeriesFormData(data) : null;
+}
 
 // { id, label } pairs for the series picker in the project form.
 // Throws instead of returning [] on failure: an empty picker would let
