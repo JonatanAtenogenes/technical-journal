@@ -11,13 +11,10 @@ import { getTableOfContents } from '@/lib/get-table-of-contents';
 import ReadingProgress from '@/components/case-study/reading-progress';
 import type { Locale } from 'next-intl';
 import { routing } from '@/i18n/routing';
-import {
-  getProjectFromDb,
-  getProjectSlugFromDb,
-} from '@/lib/get-project-from-db';
+import { getProject, getProjectSlugs } from '@/lib/content/projects/queries';
 import { createStaticClient } from '@/lib/supabase/static';
 import { createMdxComponents } from '@/components/mdx/project-image';
-import { hasSlotKey } from '@/lib/content/images';
+import { getContentImages } from '@/lib/content/images/queries';
 import { setRequestLocale } from 'next-intl/server';
 
 type ProjectPageProps = {
@@ -34,7 +31,7 @@ type ProjectPageProps = {
 // build time, with no HTTP request to read a session from.
 export async function generateStaticParams() {
   const supabase = createStaticClient();
-  const slugs = await getProjectSlugFromDb(supabase);
+  const slugs = await getProjectSlugs(supabase);
   return routing.locales.flatMap((locale) =>
     slugs.map((slug) => ({ locale, slug })),
   );
@@ -48,7 +45,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   // server.ts's cookie-aware client) is what keeps this route statically
   // generated instead of Next.js silently opting it into dynamic rendering.
   const supabase = createStaticClient();
-  const result = await getProjectFromDb(supabase, locale, slug);
+  const result = await getProject(supabase, locale, slug);
 
   if (!result) {
     notFound();
@@ -59,15 +56,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   // Content images referenced inside this project's MDX via
   // <ProjectImage slot="..." /> — fetched once, resolved in-memory by
   // the components factory (see components/mdx/project-image.tsx).
-  const { data: contentImages, error: imagesError } = await supabase
-    .from('images')
-    .select('slot_key, storage_path, width, height, alt, caption')
-    .eq('project_id', projectId)
-    .eq('kind', 'content');
-
-  if (imagesError) {
-    throw new Error(`Failed to load content images: ${imagesError.message}`);
-  }
+  const contentImages = await getContentImages(supabase, projectId);
 
   const tableOfContents = getTableOfContents(mdxContent);
 
@@ -91,10 +80,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
           <article className="prose dark:prose-invert max-w-3xl">
             <MDXRemote
               source={mdxContent}
-              components={createMdxComponents(
-                (contentImages ?? []).filter(hasSlotKey),
-                locale as 'en' | 'es',
-              )}
+              components={createMdxComponents(contentImages, locale)}
               options={{
                 mdxOptions: {
                   remarkPlugins: [remarkGfm],

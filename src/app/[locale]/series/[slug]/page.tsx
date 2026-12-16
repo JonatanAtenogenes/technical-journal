@@ -1,9 +1,6 @@
 import { Locale } from 'next-intl';
 import { createStaticClient } from '@/lib/supabase/static';
-import {
-  getSeriesBySlug,
-  getSeriesSlugsFromDb,
-} from '@/lib/get-project-from-db';
+import { getSeries, getSeriesSlugs } from '@/lib/content/series/queries';
 import { routing } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +18,7 @@ type SeriesPageProps = {
 // the last build still renders on first visit instead of 404ing.
 export async function generateStaticParams() {
   const supabase = createStaticClient();
-  const slugs = await getSeriesSlugsFromDb(supabase);
+  const slugs = await getSeriesSlugs(supabase);
   return routing.locales.flatMap((locale) =>
     slugs.map((slug) => ({ locale, slug })),
   );
@@ -34,7 +31,7 @@ export default async function SeriesPage({ params }: SeriesPageProps) {
   // Public page, no session needed — same static-client reasoning as
   // the project detail page (see src/app/[locale]/projects/[slug]/page.tsx).
   const supabase = createStaticClient();
-  const series = await getSeriesBySlug(supabase, locale, slug);
+  const series = await getSeries(supabase, locale, slug);
 
   if (!series) {
     notFound();

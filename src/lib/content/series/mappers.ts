@@ -1,0 +1,114 @@
+import type { TableRow } from '@/lib/content/database';
+import type {
+  Series,
+  SeriesDetail,
+  SeriesProjectEntry,
+} from '@/lib/types/project';
+import { pickTranslation } from '@/lib/content/i18n';
+
+type SeriesBaseRow = Pick<TableRow<'series'>, 'slug' | 'tags'>;
+
+export type SeriesTranslationRow = Pick<
+  TableRow<'series_i18n'>,
+  'title' | 'description'
+>;
+
+// Only what's needed to count the visible parts and order the series.
+export type SeriesListRow = SeriesBaseRow & {
+  projects: Pick<TableRow<'projects'>, 'part_number' | 'start_year'>[];
+};
+
+// series.start_year doesn't exist: a series is placed by the start year
+// of its part 1. If part 1 is hidden, the earliest visible part is used,
+// so the series keeps its place instead of jumping around.
+function seriesStartYear(parts: SeriesListRow['projects']): number {
+  const partOne = parts.find((part) => part.part_number === 1);
+  if (partOne) return partOne.start_year;
+  if (parts.length > 0) {
+    return Math.min(...parts.map((part) => part.start_year));
+  }
+  // A series without visible parts. Phase 5 stops listing these.
+  return new Date().getFullYear();
+}
+
+export function toSeries(
+  row: SeriesListRow,
+  i18n: SeriesTranslationRow,
+): Series {
+  return {
+    slug: row.slug,
+    tags: row.tags,
+    title: i18n.title,
+    description: i18n.description,
+    partCount: row.projects.length,
+    startYear: seriesStartYear(row.projects),
+  };
+}
+
+export function toSeriesDetail(
+  row: SeriesBaseRow,
+  i18n: SeriesTranslationRow,
+  parts: SeriesProjectEntry[],
+): SeriesDetail {
+  return {
+    slug: row.slug,
+    tags: row.tags,
+    title: i18n.title,
+    description: i18n.description,
+    projects: parts,
+  };
+}
+
+// ---- Admin ----
+
+export type AdminSeriesListRow = Pick<TableRow<'series'>, 'id' | 'slug'> & {
+  series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
+  projects: Pick<TableRow<'projects'>, 'id'>[];
+};
+
+export function toAdminSeriesListItem(row: AdminSeriesListRow) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.series_i18n[0]?.title ?? row.slug,
+    // Only visible parts arrive: the query filters the embed.
+    partCount: row.projects.length,
+  };
+}
+
+type SeriesEditTranslationRow = Pick<
+  TableRow<'series_i18n'>,
+  'locale' | 'title' | 'description'
+>;
+
+export type SeriesEditRow = Pick<TableRow<'series'>, 'id' | 'slug' | 'tags'> & {
+  series_i18n: SeriesEditTranslationRow[];
+  projects: (Pick<TableRow<'projects'>, 'slug' | 'part_number'> & {
+    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
+  })[];
+};
+
+function toFormTranslation(row: SeriesEditTranslationRow | undefined) {
+  return {
+    title: row?.title ?? '',
+    description: row?.description ?? '',
+  };
+}
+
+// Shapes a series row into the edit form's initialData plus the
+// read-only list of its visible parts.
+export function toSeriesFormData(row: SeriesEditRow) {
+  return {
+    initialData: {
+      id: row.id,
+      meta: { slug: row.slug, tags: row.tags },
+      en: toFormTranslation(pickTranslation(row.series_i18n, 'en')),
+      es: toFormTranslation(pickTranslation(row.series_i18n, 'es')),
+    },
+    projects: row.projects.map((part) => ({
+      slug: part.slug,
+      partNumber: part.part_number,
+      title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
+    })),
+  };
+}

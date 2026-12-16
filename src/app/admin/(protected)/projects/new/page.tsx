@@ -1,8 +1,10 @@
-import { getSeriesOptions } from '@/app/admin/(protected)/projects/data';
+import { createClient } from '@/lib/supabase/server';
+import { listSeriesOptions } from '@/lib/content/series/queries';
 import { ProjectForm } from '@/app/admin/(protected)/projects/_components/project-form';
 
 export default async function NewProjectPage() {
-  const seriesOptions = await getSeriesOptions();
+  const supabase = await createClient();
+  const seriesOptions = await listSeriesOptions(supabase);
 
   return (
     <div className="space-y-6">

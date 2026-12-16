@@ -44,3 +44,8 @@ type Tables = {
 export type Database = Omit<GeneratedDatabase, 'public'> & {
   public: Omit<GeneratedDatabase['public'], 'Tables'> & { Tables: Tables };
 };
+
+// Row type of a table after the overrides above. Mappers declare the
+// columns they read with Pick<TableRow<...>, ...>, so a column type change
+// in the database flows into them.
+export type TableRow<Name extends keyof Tables> = Tables[Name]['Row'];

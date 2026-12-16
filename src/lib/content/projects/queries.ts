@@ -1,0 +1,162 @@
+import 'server-only';
+import type { Locale } from 'next-intl';
+import type { TypedSupabaseClient } from '@/lib/supabase/types';
+import type { Project } from '@/lib/types/project';
+import { throwQueryError } from '@/lib/content/errors';
+import { pickTranslation } from '@/lib/content/i18n';
+import {
+  toAdminProjectListItem,
+  toProject,
+  toProjectFormData,
+} from './mappers';
+
+// Selects live next to the functions that use them. `as const` keeps the
+// literal type, which is what lets supabase-js infer the row shape.
+// Also embedded by the series queries for the parts of a series.
+export const PROJECT_CARD_COLUMNS = `
+  slug, status, start_year, end_year, tags, links,
+  cover:cover_image_id ( storage_path ),
+  project_i18n ( locale, title, description, category )
+` as const;
+
+const PROJECT_DETAIL_COLUMNS = `
+  id, slug, status, start_year, end_year, tags, links,
+  cover:cover_image_id ( storage_path ),
+  project_i18n ( locale, title, description, category, mdx_content )
+` as const;
+
+export type ProjectPageData = {
+  project: Project;
+  mdxContent: string;
+  projectId: string;
+};
+
+// One visible project by slug. null means "doesn't exist in this locale"
+// and the page turns it into a 404; a failed query throws instead.
+export async function getProject(
+  supabase: TypedSupabaseClient,
+  locale: Locale,
+  slug: string,
+): Promise<ProjectPageData | null> {
+  const { data, error } = await supabase
+    .from('projects')
+    .select(PROJECT_DETAIL_COLUMNS)
+    .eq('slug', slug)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error) throwQueryError(`Failed to load project "${slug}"`, error);
+  if (!data) return null;
+
+  const i18n = pickTranslation(data.project_i18n, locale);
+  if (!i18n) return null;
+
+  return {
+    project: toProject(data, i18n),
+    mdxContent: i18n.mdx_content,
+    projectId: data.id,
+  };
+}
+
+// Visible projects outside any series, newest first. Parts of a series
+// are listed inside their series instead. Every status is public.
+export async function getStandaloneProjects(
+  supabase: TypedSupabaseClient,
+  locale: Locale,
+): Promise<Project[]> {
+  const { data, error } = await supabase
+    .from('projects')
+    .select(PROJECT_CARD_COLUMNS)
+    .is('deleted_at', null)
+    .is('series_id', null)
+    .order('start_year', { ascending: false });
+
+  if (error) throwQueryError('Failed to load projects', error);
+
+  // flatMap skips projects without this translation in one pass,
+  // without a separate null filter.
+  return data.flatMap((row) => {
+    const i18n = pickTranslation(row.project_i18n, locale);
+    return i18n ? [toProject(row, i18n)] : [];
+  });
+}
+
+// Slugs for generateStaticParams. Called with the static client.
+export async function getProjectSlugs(
+  supabase: TypedSupabaseClient,
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('slug')
+    .is('deleted_at', null);
+
+  if (error) throwQueryError('Failed to load project slugs', error);
+
+  return data.map((row) => row.slug);
+}
+
+// ---- Admin reads (session client) ----
+
+const ADMIN_PROJECT_LIST_COLUMNS = `
+  id, slug, status, updated_at,
+  series:series_id ( slug ),
+  project_i18n!inner ( title )
+` as const;
+
+const PROJECT_EDIT_COLUMNS = `
+  id, slug, status, start_year, end_year, series_id, part_number, tags, links,
+  cover:cover_image_id ( id, storage_path, width, height, alt ),
+  project_i18n ( locale, title, description, category, part_tags, mdx_content )
+` as const;
+
+// Visible projects for the admin list, last edited first.
+export async function listProjectsForAdmin(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select(ADMIN_PROJECT_LIST_COLUMNS)
+    .is('deleted_at', null)
+    // With !inner, this keeps only projects that have an English row,
+    // and embeds just that row.
+    .eq('project_i18n.locale', 'en')
+    .order('updated_at', { ascending: false });
+
+  if (error) throwQueryError('Failed to load projects', error);
+
+  return data.map(toAdminProjectListItem);
+}
+
+// { id, label } pairs for project pickers, newest first.
+export async function listProjectOptions(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('id, slug, project_i18n!inner ( title )')
+    .is('deleted_at', null)
+    .eq('project_i18n.locale', 'en')
+    .order('created_at', { ascending: false });
+
+  if (error) throwQueryError('Failed to load project options', error);
+
+  return data.map((row) => ({
+    id: row.id,
+    label: row.project_i18n[0]?.title ?? row.slug,
+  }));
+}
+
+// A visible project shaped for the edit form, or null if it doesn't
+// exist. Unlike .single(), maybeSingle() keeps "not found" (null) apart
+// from a failed query (error), so only the first becomes a 404.
+export async function getProjectForEdit(
+  supabase: TypedSupabaseClient,
+  slug: string,
+) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select(PROJECT_EDIT_COLUMNS)
+    .eq('slug', slug)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (error) throwQueryError(`Failed to load project "${slug}"`, error);
+
+  return data ? toProjectFormData(data) : null;
+}
