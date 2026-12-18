@@ -40,3 +40,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# JetBrains database connections (local to each machine)
+.idea/dataSources.xml
+.idea/dataSources.local.xml
+.idea/sqldialects.xml

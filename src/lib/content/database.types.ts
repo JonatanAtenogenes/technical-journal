@@ -249,6 +249,30 @@ export type Database = {
     }
     Functions: {
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      save_project: {
+        Args: {
+          p_end_year?: number
+          p_id?: string
+          p_links: Json
+          p_part_number?: number
+          p_series_id?: string
+          p_slug: string
+          p_start_year: number
+          p_status: string
+          p_tags: Json
+          p_translations: Json
+        }
+        Returns: string
+      }
+      save_series: {
+        Args: {
+          p_id?: string
+          p_slug: string
+          p_tags: Json
+          p_translations: Json
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
