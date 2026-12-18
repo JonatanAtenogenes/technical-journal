@@ -32,6 +32,8 @@ const CONSTRAINT_MESSAGES: Record<string, string> = {
   projects_years_check: "End year can't be before start year.",
   projects_part_number_requires_series_check: 'A part number needs a series.',
   series_slug_key: 'A series with this slug already exists.',
+  images_project_slot_key_unique:
+    'This project already has an image with that slot.',
 };
 
 export function fromDatabaseError(error: {
