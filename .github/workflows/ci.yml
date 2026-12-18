@@ -43,5 +43,8 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Format
+        run: pnpm exec prettier --check src next.config.ts
+
       - name: Build
         run: pnpm build
