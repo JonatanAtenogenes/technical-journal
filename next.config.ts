@@ -11,6 +11,13 @@ const nextConfig: NextConfig = {
     root: __dirname,
   },
   allowedDevOrigins: ['192.168.100.213'],
+  experimental: {
+    serverActions: {
+      // Image uploads go through server actions, capped at 1 MB by default.
+      // Keep in sync with MAX_IMAGE_BYTES in lib/content/images/schema.ts.
+      bodySizeLimit: '5mb',
+    },
+  },
   images: {
     remotePatterns: [
       {
