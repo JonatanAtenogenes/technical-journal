@@ -122,8 +122,13 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
   const [tagsInput, setTagsInput] = useState(
     initialData?.meta.tags.join(', ') ?? '',
   ); // comma-separated
+  // The icon is optional in the data but the select always needs a value.
+  // external-link is also what the public page shows for a link without one.
   const [links, setLinks] = useState<LinkEntry[]>(
-    (initialData?.meta.links as LinkEntry[]) ?? [],
+    initialData?.meta.links.map((link) => ({
+      ...link,
+      icon: link.icon ?? 'external-link',
+    })) ?? [],
   );
 
   // --- Per-locale content (steps 2 and 3) ---

@@ -26,10 +26,14 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import {
-  uploadImage,
   deleteImage,
+  uploadContentImage,
 } from '@/app/admin/(protected)/images/actions';
 import { getImagePublicUrl } from '@/lib/supabase/storage';
+import {
+  checkImageFile,
+  IMAGE_MIME_TYPES,
+} from '@/lib/content/images/constants';
 
 export type ContentImageRow = {
   id: string;
@@ -119,6 +123,13 @@ function UploadImageDialog({
       setError('Choose a file first.');
       return;
     }
+
+    const fileError = checkImageFile(pendingFile);
+    if (fileError) {
+      setError(fileError);
+      return;
+    }
+
     if (!slotKey.trim()) {
       setError(
         "Slot key is required — it's how you'll reference this image in MDX.",
@@ -131,30 +142,28 @@ function UploadImageDialog({
     }
 
     startTransition(async () => {
-      const result = await uploadImage({
-        file: pendingFile,
-        kind: 'content',
-        projectId,
-        altEn,
-        altEs,
-        slotKey: slotKey.trim(),
-      });
+      try {
+        const result = await uploadContentImage({
+          file: pendingFile,
+          projectId,
+          altEn,
+          altEs,
+          slotKey,
+        });
 
-      if (!result.success) {
-        setError(result.error);
-        return;
+        if (!result.success) {
+          setError(result.error);
+          return;
+        }
+
+        onUploaded(result.data);
+        reset();
+        setOpen(false);
+      } catch {
+        // A rejected request (network, server limit) throws instead of
+        // returning a result; keep the dialog and show it next to the field.
+        setError('The upload failed. Check the file and try again.');
       }
-
-      onUploaded({
-        id: result.image.id,
-        storage_path: result.image.storage_path,
-        slot_key: slotKey.trim(),
-        width: result.image.width,
-        height: result.image.height,
-        alt: { en: altEn, es: altEs },
-      });
-      reset();
-      setOpen(false);
     });
   }
 
@@ -213,7 +222,7 @@ function UploadImageDialog({
               id="content-file"
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={IMAGE_MIME_TYPES.join(',')}
               onChange={(e) => {
                 setPendingFile(e.target.files?.[0] ?? null);
                 setError(null);
@@ -253,9 +262,9 @@ function ContentImageCard({
 
   function handleDelete() {
     startTransition(async () => {
-      const result = await deleteImage(image.id, image.storage_path);
+      const result = await deleteImage(image.id);
       if (!result.success) {
-        setError(result.error ?? 'Failed to delete image.');
+        setError(result.error);
         return;
       }
       onDelete(image.id);
@@ -269,7 +278,7 @@ function ContentImageCard({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={getImagePublicUrl(image.storage_path)}
-          alt={image.alt?.en ?? ''}
+          alt={image.alt.en}
           className="h-full w-full object-cover"
           loading="lazy"
         />

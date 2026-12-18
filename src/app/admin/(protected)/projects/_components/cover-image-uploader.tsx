@@ -19,9 +19,13 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   uploadCoverImage,
-  removeCoverImage,
+  deleteImage,
 } from '@/app/admin/(protected)/images/actions';
 import { getImagePublicUrl } from '@/lib/supabase/storage';
+import {
+  checkImageFile,
+  IMAGE_MIME_TYPES,
+} from '@/lib/content/images/constants';
 
 type CoverImage = {
   id: string;
@@ -54,35 +58,48 @@ export function CoverImageUploader({
 
   function handleUpload() {
     if (!pendingFile) return;
+
+    const fileError = checkImageFile(pendingFile);
+    if (fileError) {
+      setError(fileError);
+      return;
+    }
+
     if (!altEn.trim()) {
       setError('English alt text is required (accessibility).');
       return;
     }
 
     startTransition(async () => {
-      const result = await uploadCoverImage(
-        projectId,
-        pendingFile,
-        altEn,
-        altEs,
-      );
-      if (!result.success) {
-        setError(result.error);
-        return;
+      try {
+        const result = await uploadCoverImage({
+          file: pendingFile,
+          projectId,
+          altEn,
+          altEs,
+        });
+        if (!result.success) {
+          setError(result.error);
+          return;
+        }
+        setCover(result.data);
+        setPendingFile(null);
+        setError(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      } catch {
+        // A rejected request (network, server limit) throws instead of
+        // returning a result; keep the dialog and show it next to the field.
+        setError('The upload failed. Check the file and try again.');
       }
-      setCover({ ...result.image, alt: { en: altEn, es: altEs } });
-      setPendingFile(null);
-      setError(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     });
   }
 
   function handleRemove() {
     if (!cover) return;
     startTransition(async () => {
-      const result = await removeCoverImage(cover.id, cover.storage_path);
+      const result = await deleteImage(cover.id);
       if (!result.success) {
-        setError(result.error ?? 'Failed to remove cover image.');
+        setError(result.error);
         return;
       }
       setCover(null);
@@ -169,7 +186,7 @@ export function CoverImageUploader({
         <Input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept={IMAGE_MIME_TYPES.join(',')}
           onChange={handleFileChange}
           className="sm:max-w-xs"
         />
