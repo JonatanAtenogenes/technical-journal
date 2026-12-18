@@ -1,139 +1,53 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { createSeriesSchema, type CreateSeriesInput } from '@/lib/content/series/schema';
+import { createSeriesSchema } from '@/lib/content/series/schema';
+import { hideSeries, saveSeries } from '@/lib/content/series/commands';
+import { fail, fromZodError, type Result } from '@/lib/content/result';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
-type ActionResult = { success: true } | { success: false; error: string };
+// Same shape as the project actions: check the session, validate the
+// unknown input, run the command, then revalidate and redirect.
 
-export async function createSeries(
-  input: CreateSeriesInput,
-): Promise<ActionResult> {
+export async function createSeries(input: unknown): Promise<Result> {
   const auth = await requireAdmin();
-  if (!auth) {
-    return { success: false, error: 'Not authorized.' };
-  }
-  const { supabase } = auth;
+  if (!auth) return fail('Not authorized.');
 
   const parsed = createSeriesSchema.safeParse(input);
+  if (!parsed.success) return fail(fromZodError(parsed.error));
 
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    return {
-      success: false,
-      error: `${issue.path.join('.')}: ${issue.message}`,
-    };
-  }
-
-  const { meta, en, es } = parsed.data;
-
-  const { data: series, error: seriesError } = await supabase
-    .from('series')
-    .insert({ slug: meta.slug, tags: meta.tags })
-    .select('id')
-    .single();
-
-  if (seriesError) {
-    if (seriesError.code === '23505') {
-      return {
-        success: false,
-        error: 'A series with this slug already exists.',
-      };
-    }
-    return { success: false, error: seriesError.message };
-  }
-
-  const { error: i18nError } = await supabase.from('series_i18n').insert([
-    { series_id: series.id, locale: 'en', ...en },
-    { series_id: series.id, locale: 'es', ...es },
-  ]);
-
-  if (i18nError) {
-    // Manual rollback, same reasoning as projects: no cross-table
-    // transaction, so remove the orphaned series row on failure.
-    await supabase.from('series').delete().eq('id', series.id);
-    return { success: false, error: i18nError.message };
-  }
+  const saved = await saveSeries(auth.supabase, parsed.data);
+  if (!saved.success) return saved;
 
   revalidatePublicSite();
-  redirect(`/admin/series/${meta.slug}`);
+  redirect(`/admin/series/${parsed.data.meta.slug}`);
 }
 
 export async function updateSeries(
   seriesId: string,
-  input: CreateSeriesInput,
-): Promise<ActionResult> {
+  input: unknown,
+): Promise<Result> {
   const auth = await requireAdmin();
-  if (!auth) {
-    return { success: false, error: 'Not authorized.' };
-  }
-  const { supabase } = auth;
+  if (!auth) return fail('Not authorized.');
 
   const parsed = createSeriesSchema.safeParse(input);
+  if (!parsed.success) return fail(fromZodError(parsed.error));
 
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    return {
-      success: false,
-      error: `${issue.path.join('.')}: ${issue.message}`,
-    };
-  }
-
-  const { meta, en, es } = parsed.data;
-
-  const { error: seriesError } = await supabase
-    .from('series')
-    .update({ slug: meta.slug, tags: meta.tags })
-    .eq('id', seriesId);
-
-  if (seriesError) {
-    if (seriesError.code === '23505') {
-      return {
-        success: false,
-        error: 'A series with this slug already exists.',
-      };
-    }
-    return { success: false, error: seriesError.message };
-  }
-
-  const { error: i18nError } = await supabase.from('series_i18n').upsert(
-    [
-      { series_id: seriesId, locale: 'en', ...en },
-      { series_id: seriesId, locale: 'es', ...es },
-    ],
-    { onConflict: 'series_id,locale' },
-  );
-
-  if (i18nError) {
-    return { success: false, error: i18nError.message };
-  }
+  const saved = await saveSeries(auth.supabase, parsed.data, seriesId);
+  if (!saved.success) return saved;
 
   revalidatePublicSite();
-  redirect(`/admin/series/${meta.slug}`);
+  redirect(`/admin/series/${parsed.data.meta.slug}`);
 }
 
-export async function softDeleteSeries(
-  seriesId: string,
-): Promise<ActionResult> {
+export async function softDeleteSeries(seriesId: string): Promise<Result> {
   const auth = await requireAdmin();
-  if (!auth) {
-    return { success: false, error: 'Not authorized.' };
-  }
-  const { supabase } = auth;
+  if (!auth) return fail('Not authorized.');
 
-  const { error } = await supabase
-    .from('series')
-    .update({ deleted_at: new Date().toISOString() })
-    .eq('id', seriesId);
+  const hidden = await hideSeries(auth.supabase, seriesId);
+  if (!hidden.success) return hidden;
 
-  if (error) {
-    return { success: false, error: error.message };
-  }
-
-  // No app-side cascade needed here: trg_cascade_series_soft_delete
-  // (see Database Schema doc) hides every currently-active project in
-  // this series automatically when its deleted_at goes NULL -> value.
   revalidatePublicSite();
   redirect('/admin/series');
 }
