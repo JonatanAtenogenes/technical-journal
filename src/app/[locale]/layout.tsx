@@ -8,6 +8,7 @@ import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { notFound } from 'next/navigation';
 import { getMessages, setRequestLocale } from 'next-intl/server';
 import RootDocument from '@/components/layout/root-document';
+import LocaleHistoryGuard from '@/components/shared/locale-history-guard';
 
 // Site-wide fallback metadata for the public site. No route overrides it
 // yet, so every page shares this title and description (per-page,
@@ -49,6 +50,7 @@ export default async function LocaleLayout({
   return (
     <RootDocument lang={locale}>
       <NextIntlClientProvider messages={messages}>
+        <LocaleHistoryGuard />
         {children}
       </NextIntlClientProvider>
     </RootDocument>
