@@ -18,6 +18,8 @@ import { getContentImages } from '@/lib/content/images/queries';
 import { setRequestLocale } from 'next-intl/server';
 import PartNavigation from '@/components/case-study/part-navigation';
 import { getPartNavigation } from '@/lib/content/series/queries';
+import type { Metadata } from 'next';
+import { localizedAlternates } from '@/lib/metadata';
 
 type ProjectPageProps = {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -37,6 +39,22 @@ export async function generateStaticParams() {
   return routing.locales.flatMap((locale) =>
     slugs.map((slug) => ({ locale, slug })),
   );
+}
+
+export async function generateMetadata({
+  params,
+}: ProjectPageProps): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const result = await getProject(createStaticClient(), locale, slug);
+
+  // The page turns a missing project into a 404; nothing to describe.
+  if (!result) return {};
+
+  return {
+    title: result.project.title,
+    description: result.project.description,
+    alternates: localizedAlternates(`/projects/${slug}`, locale),
+  };
 }
 
 export default async function ProjectPage({ params }: ProjectPageProps) {

@@ -1,4 +1,8 @@
 {
+  "metadata": {
+    "siteTitle": "Technical Journal",
+    "siteDescription": "Una colección de casos de estudio de ingeniería de software y datos que documentan la arquitectura, la implementación y las lecciones aprendidas."
+  },
   "header": {
     "brand": "Technical Journal",
     "github": "Github",

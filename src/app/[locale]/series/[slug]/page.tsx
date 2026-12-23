@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import ProjectCard from '@/components/home/project-card';
 import CaseStudyHeader from '@/components/case-study/case-study-header';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import type { Metadata } from 'next';
+import { localizedAlternates } from '@/lib/metadata';
 
 type SeriesPageProps = {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -22,6 +24,22 @@ export async function generateStaticParams() {
   return routing.locales.flatMap((locale) =>
     slugs.map((slug) => ({ locale, slug })),
   );
+}
+
+export async function generateMetadata({
+  params,
+}: SeriesPageProps): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const series = await getSeries(createStaticClient(), locale, slug);
+
+  // A hidden or empty series is a 404 in the page itself.
+  if (!series) return {};
+
+  return {
+    title: series.title,
+    description: series.description,
+    alternates: localizedAlternates(`/series/${slug}`, locale),
+  };
 }
 
 export default async function SeriesPage({ params }: SeriesPageProps) {
