@@ -3,7 +3,9 @@ import type { LinkIcon, ProjectStatus } from '@/lib/content/projects/constants';
 export type { ProjectStatus };
 
 export type ProjectLink = {
-  label: string;
+  // Ignored since the label became derived from the icon. Kept optional
+  // because links saved before that still carry one in the database.
+  label?: string;
   url: string;
   icon?: LinkIcon;
 };

@@ -9,8 +9,9 @@ export const PROJECT_STATUSES = [
 ] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
-// Adding an icon: append it here and map it in case-study-hero.tsx
-// (the compiler flags the missing entry). No migration needed: Zod
-// guards every write, the DB stores links as plain jsonb.
+// Adding an icon: append it here, map it in case-study-hero.tsx (the
+// compiler flags the missing entry) and add its text under `linkLabels`
+// in both message files. No migration needed: Zod guards every write,
+// the DB stores links as plain jsonb.
 export const LINK_ICONS = ['github', 'globe', 'external-link'] as const;
 export type LinkIcon = (typeof LINK_ICONS)[number];

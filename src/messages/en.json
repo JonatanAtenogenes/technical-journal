@@ -5,7 +5,7 @@
   },
   "header": {
     "brand": "Technical Journal",
-    "github": "Github",
+    "github": "GitHub",
     "portfolio": "Portfolio"
   },
   "hero": {
@@ -46,6 +46,11 @@
     "ariaLabel": "Series parts",
     "previous": "Previous",
     "next": "Next"
+  },
+  "linkLabels": {
+    "github": "GitHub",
+    "globe": "Live site",
+    "external-link": "Link"
   },
   "notFound": {
     "title": "Page not found",
