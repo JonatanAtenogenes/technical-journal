@@ -16,15 +16,16 @@ import {
 const SERIES_LIST_COLUMNS = `
   slug, tags,
   series_i18n ( locale, title, description ),
-  projects ( part_number, start_year )
+  projects!inner ( part_number, start_year )
 ` as const;
 
 // Parts reuse the project card select, so ProjectCard renders them
-// exactly like standalone projects.
+// exactly like standalone projects. !inner drops a series with no
+// visible parts, together with the deleted_at filter on the parts.
 const SERIES_DETAIL_COLUMNS = `
   slug, tags,
   series_i18n ( locale, title, description ),
-  projects ( part_number, ${PROJECT_CARD_COLUMNS} )
+  projects!inner ( part_number, ${PROJECT_CARD_COLUMNS} )
 ` as const;
 
 // Visible series for the home page, newest first by their part 1.
@@ -36,8 +37,8 @@ export async function getSeriesList(
     .from('series')
     .select(SERIES_LIST_COLUMNS)
     .is('deleted_at', null)
-    // Filters the embedded parts, not the series: hidden parts don't
-    // count, but a series with only hidden parts is still returned.
+    // Filters the embedded parts. With projects!inner, a series whose
+    // parts are all hidden has no rows left and is not returned.
     .is('projects.deleted_at', null);
 
   if (error) throwQueryError('Failed to load series', error);
@@ -83,14 +84,16 @@ export async function getSeries(
   return toSeriesDetail(data, i18n, parts);
 }
 
-// Slugs for generateStaticParams. Called with the static client.
+// Slugs for generateStaticParams. Called with the static client. Only
+// series with at least one visible part, like the list and the page.
 export async function getSeriesSlugs(
   supabase: TypedSupabaseClient,
 ): Promise<string[]> {
   const { data, error } = await supabase
     .from('series')
-    .select('slug')
-    .is('deleted_at', null);
+    .select('slug, projects!inner ( id )')
+    .is('deleted_at', null)
+    .is('projects.deleted_at', null);
 
   if (error) throwQueryError('Failed to load series slugs', error);
 
