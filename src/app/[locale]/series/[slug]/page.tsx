@@ -8,7 +8,7 @@ import ProjectCard from '@/components/home/project-card';
 import CaseStudyHeader from '@/components/case-study/case-study-header';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { Metadata } from 'next';
-import { localizedAlternates } from '@/lib/metadata';
+import { localizedAlternates, localizedOpenGraph } from '@/lib/metadata';
 
 type SeriesPageProps = {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -39,6 +39,10 @@ export async function generateMetadata({
     title: series.title,
     description: series.description,
     alternates: localizedAlternates(`/series/${slug}`, locale),
+    openGraph: localizedOpenGraph(`/series/${slug}`, locale, {
+      title: series.title,
+      description: series.description,
+    }),
   };
 }
 

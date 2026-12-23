@@ -39,6 +39,8 @@ export async function generateMetadata({
       template: `%s · ${t('siteTitle')}`,
     },
     description: t('siteDescription'),
+    // Large image cards on X; other networks read Open Graph.
+    twitter: { card: 'summary_large_image' },
   };
 }
 
