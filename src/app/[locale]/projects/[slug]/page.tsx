@@ -19,7 +19,7 @@ import { setRequestLocale } from 'next-intl/server';
 import PartNavigation from '@/components/case-study/part-navigation';
 import { getPartNavigation } from '@/lib/content/series/queries';
 import type { Metadata } from 'next';
-import { localizedAlternates } from '@/lib/metadata';
+import { localizedAlternates, localizedOpenGraph } from '@/lib/metadata';
 
 type ProjectPageProps = {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -54,6 +54,10 @@ export async function generateMetadata({
     title: result.project.title,
     description: result.project.description,
     alternates: localizedAlternates(`/projects/${slug}`, locale),
+    openGraph: localizedOpenGraph(`/projects/${slug}`, locale, {
+      title: result.project.title,
+      description: result.project.description,
+    }),
   };
 }
 
