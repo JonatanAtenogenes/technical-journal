@@ -1,13 +1,14 @@
 import 'server-only';
 import type { Locale } from 'next-intl';
 import type { TypedSupabaseClient } from '@/lib/supabase/types';
-import type { Series, SeriesDetail } from '@/lib/types/project';
+import type { PartNavigation, Series, SeriesDetail } from '@/lib/types/project';
 import { throwQueryError } from '@/lib/content/errors';
 import { pickTranslation } from '@/lib/content/i18n';
 import { toProject } from '@/lib/content/projects/mappers';
 import { PROJECT_CARD_COLUMNS } from '@/lib/content/projects/queries';
 import {
   toAdminSeriesListItem,
+  toPartNavigation,
   toSeries,
   toSeriesDetail,
   toSeriesFormData,
@@ -82,6 +83,58 @@ export async function getSeries(
   });
 
   return toSeriesDetail(data, i18n, parts);
+}
+
+// Only what the part navigation needs: titles and slugs, no cards.
+// !inner drops a series with no visible parts, as on the series page.
+const PART_NAVIGATION_COLUMNS = `
+  slug,
+  series_i18n ( locale, title ),
+  projects!inner ( slug, part_number, project_i18n ( locale, title ) )
+` as const;
+
+// The way back to a part's series and its neighbours. null when the
+// series is hidden or missing this translation: the part then shows
+// no series context, like a standalone project.
+export async function getPartNavigation(
+  supabase: TypedSupabaseClient,
+  locale: Locale,
+  seriesId: string,
+  currentSlug: string,
+): Promise<PartNavigation | null> {
+  const { data, error } = await supabase
+    .from('series')
+    .select(PART_NAVIGATION_COLUMNS)
+    .eq('id', seriesId)
+    .is('deleted_at', null)
+    .is('projects.deleted_at', null)
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
+    .maybeSingle();
+
+  if (error) {
+    throwQueryError(`Failed to load navigation for series ${seriesId}`, error);
+  }
+  if (!data) return null;
+
+  const i18n = pickTranslation(data.series_i18n, locale);
+  if (!i18n) return null;
+
+  // Same rule as the series page: a part without this translation is
+  // skipped, so the links never lead to a 404.
+  const parts = data.projects.flatMap((part) => {
+    const partI18n = pickTranslation(part.project_i18n, locale);
+    return partI18n
+      ? [
+          {
+            slug: part.slug,
+            title: partI18n.title,
+            partNumber: part.part_number,
+          },
+        ]
+      : [];
+  });
+
+  return toPartNavigation(data.slug, i18n.title, parts, currentSlug);
 }
 
 // Slugs for generateStaticParams. Called with the static client. Only
