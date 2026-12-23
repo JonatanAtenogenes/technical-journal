@@ -11,6 +11,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check src next.config.ts",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm build",
     "db:types": "supabase gen types --lang=typescript --remote=rswiujpwevbtztfhpzip --schema public > src/lib/content/database.types.ts"
   },
   "dependencies": {
