@@ -16,6 +16,8 @@ import { createStaticClient } from '@/lib/supabase/static';
 import { createMdxComponents } from '@/components/mdx/project-image';
 import { getContentImages } from '@/lib/content/images/queries';
 import { setRequestLocale } from 'next-intl/server';
+import PartNavigation from '@/components/case-study/part-navigation';
+import { getPartNavigation } from '@/lib/content/series/queries';
 
 type ProjectPageProps = {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -51,18 +53,32 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
     notFound();
   }
 
-  const { project, mdxContent, projectId } = result;
+  const { project, mdxContent, projectId, seriesId } = result;
 
   // Content images referenced inside this project's MDX via
   // <ProjectImage slot="..." /> — fetched once, resolved in-memory by
   // the components factory (see components/mdx/project-image.tsx).
   const contentImages = await getContentImages(supabase, projectId);
 
+  // Only parts of a series get a way back to it and their neighbours.
+  const partNavigation = seriesId
+    ? await getPartNavigation(supabase, locale, seriesId, slug)
+    : null;
+
   const tableOfContents = getTableOfContents(mdxContent);
 
   return (
     <>
-      <CaseStudyHeader />
+      <CaseStudyHeader
+        back={
+          partNavigation
+            ? {
+                href: `/series/${partNavigation.seriesSlug}`,
+                label: partNavigation.seriesTitle,
+              }
+            : undefined
+        }
+      />
       <main>
         <div className="border-b">
           <div className="container mx-auto px-4 py-16 md:py-20">
@@ -93,6 +109,15 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
             />
           </article>
         </div>
+
+        {partNavigation && (
+          <div className="container mx-auto px-4 pb-16">
+            {/* Same width as the article column, aligned under it. */}
+            <div className="max-w-3xl">
+              <PartNavigation navigation={partNavigation} />
+            </div>
+          </div>
+        )}
 
         <ReadingProgress items={tableOfContents} />
       </main>

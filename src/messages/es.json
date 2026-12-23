@@ -38,6 +38,11 @@
     "paused": "Pausado",
     "archived": "Archivado"
   },
+  "partNavigation": {
+    "ariaLabel": "Partes de la serie",
+    "previous": "Anterior",
+    "next": "Siguiente"
+  },
   "notFound": {
     "title": "Página no encontrada",
     "description": "La página que buscas no existe o cambió de dirección.",

@@ -50,3 +50,19 @@ export type SeriesProjectEntry = {
   project: Project;
   partNumber: number | null;
 };
+
+// A neighbouring part, as the navigation at the end of a part shows it.
+export type PartLink = {
+  slug: string;
+  title: string;
+  partNumber: number | null;
+};
+
+// Where a part sits inside its series: the way back to the series and
+// its neighbours in reading order. null neighbours mean first or last.
+export type PartNavigation = {
+  seriesSlug: string;
+  seriesTitle: string;
+  previous: PartLink | null;
+  next: PartLink | null;
+};
