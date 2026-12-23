@@ -1,10 +1,10 @@
 import { formatProjectYears } from '@/lib/format-project-years';
 import { Project } from '@/lib/types/project';
-import { Badge } from '@/components/ui/badge';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Terminal, ExternalLink, Globe, type LucideIcon } from 'lucide-react';
 import type { LinkIcon } from '@/lib/content/projects/constants';
+import ProjectTags from '@/components/shared/project-tags';
 
 // Record<LinkIcon, …> makes a new icon in LINK_ICONS fail to compile
 // until it gets a component here.
@@ -48,13 +48,7 @@ export default function CaseStudyHero({ project }: { project: Project }) {
           })}
         </div>
       )}
-      <div className="mt-8 flex flex-wrap gap-2">
-        {project.tags.map((tag) => (
-          <Badge key={tag} variant={'secondary'}>
-            {tag}
-          </Badge>
-        ))}
-      </div>
+      <ProjectTags project={project} className="mt-8" />
       <p className="mt-4 text-sm text-muted-foreground">
         {t(project.status)} ·{' '}
         {formatProjectYears(project.startYear, project.endYear)}
