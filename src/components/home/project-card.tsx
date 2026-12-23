@@ -1,11 +1,11 @@
 import { Project } from '@/lib/types/project';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowRightIcon, ImageOffIcon } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
+import ProjectTags from '@/components/shared/project-tags';
 
 export default function ProjectCard({ project }: { project: Project }) {
   const t = useTranslations('projectCard');
@@ -44,13 +44,7 @@ export default function ProjectCard({ project }: { project: Project }) {
           <p className="mt-2 text-muted-foreground">{project.description}</p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {project.tags.map((tag) => (
-            <Badge key={tag} variant={'secondary'}>
-              {tag}
-            </Badge>
-          ))}
-        </div>
+        <ProjectTags project={project} />
 
         <Button
           variant={'default'}

@@ -22,6 +22,9 @@ export type ProjectTranslation = {
   title: string;
   category: string;
   description: string;
+  // What this project or part introduced, in the reader's locale.
+  // Empty for most standalone projects.
+  partTags: string[];
 };
 
 export type Project = ProjectMeta & ProjectTranslation;
