@@ -16,6 +16,7 @@ const iconMap: Record<LinkIcon, LucideIcon> = {
 
 export default function CaseStudyHero({ project }: { project: Project }) {
   const t = useTranslations('projectStatus');
+  const tLinks = useTranslations('linkLabels');
 
   return (
     <div>
@@ -31,7 +32,10 @@ export default function CaseStudyHero({ project }: { project: Project }) {
       {project.links && project.links.length > 0 && (
         <div className={'flex gap-2 mt-4'}>
           {project.links.map((link) => {
-            const Icon = link.icon ? iconMap[link.icon] : ExternalLink;
+            // A link saved without an icon predates the closed icon list;
+            // it is shown as a generic link.
+            const icon = link.icon ?? 'external-link';
+            const Icon = iconMap[icon];
             return (
               <Button key={link.url} variant={'outline'} size={'sm'}>
                 <a
@@ -41,7 +45,7 @@ export default function CaseStudyHero({ project }: { project: Project }) {
                   className={'flex items-center justify-center gap-2'}
                 >
                   <Icon className={'size-4'} />
-                  {link.label}
+                  {tLinks(icon)}
                 </a>
               </Button>
             );

@@ -26,7 +26,9 @@ export const projectMetaSchema = z.object({
   links: z
     .array(
       z.object({
-        label: z.string().min(1),
+        // The public page shows a text derived from the icon; the form no
+        // longer sends a label. Optional so older links still validate.
+        label: z.string().optional(),
         url: z.url({ protocol: /^https?$/ }),
         icon: z.enum(LINK_ICONS).optional(),
       }),
