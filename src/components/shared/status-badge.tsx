@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 const STATUS_STYLES: Record<ProjectStatus, string> = {
   completed: 'bg-status-completed text-status-completed-foreground',
   'in-progress': 'bg-status-progress text-status-progress-foreground',
-  paused: 'bg-muted text-foreground',
+  paused: 'bg-muted text-muted-foreground',
   archived: 'bg-muted text-muted-foreground',
 };
 

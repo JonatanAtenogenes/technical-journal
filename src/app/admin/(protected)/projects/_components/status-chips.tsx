@@ -15,10 +15,18 @@ type StatusChipsProps = {
   params: AdminListParams;
   allCount: number;
   counts: Record<ProjectStatus, number>;
+  onSelect: (status: ProjectStatus | null) => void;
 };
 
-// Status filter. Plain links, so it needs no JavaScript of its own.
-export function StatusChips({ params, allCount, counts }: StatusChipsProps) {
+// Status filter. Still links, so they can be opened in a new tab, but a
+// normal click goes through onSelect: the parent knows if there is search
+// text that isn't in the URL yet.
+export function StatusChips({
+  params,
+  allCount,
+  counts,
+  onSelect,
+}: StatusChipsProps) {
   const chips = [
     { status: null, label: 'All', count: allCount },
     ...PROJECT_STATUSES.map((status) => ({
@@ -41,7 +49,10 @@ export function StatusChips({ params, allCount, counts }: StatusChipsProps) {
           <Link
             key={chip.label}
             href={adminListHref(params, { status: chip.status })}
-            scroll={false}
+            onNavigate={(event) => {
+              event.preventDefault();
+              onSelect(chip.status);
+            }}
             aria-current={active ? 'true' : undefined}
             className={cn(
               'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors',

@@ -81,10 +81,11 @@ export function AdminBottomNav() {
             href={link.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex flex-1 flex-col items-center justify-center gap-1 border-t-2 text-xs font-medium transition-colors',
+              'flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors',
+              // Not text-primary: on the dark theme it's too dim for text.
               active
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground',
+                ? 'text-status-completed-foreground'
+                : 'text-muted-foreground',
             )}
           >
             <Icon className="size-5" aria-hidden="true" />

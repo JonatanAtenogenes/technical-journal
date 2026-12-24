@@ -33,7 +33,7 @@ export default async function AdminHomePage() {
             <SeeAllButton
               count={projects.length}
               variant="ghost"
-              className="hidden md:inline-flex"
+              className="hidden text-status-completed-foreground md:inline-flex"
             />
           )}
         </div>
@@ -43,7 +43,10 @@ export default async function AdminHomePage() {
         ) : (
           <>
             {/* The query returns them last updated first. */}
-            <ProjectList projects={projects.slice(0, RECENT_COUNT)} />
+            <ProjectList
+              projects={projects.slice(0, RECENT_COUNT)}
+              hideHeader
+            />
             <SeeAllButton
               count={projects.length}
               variant="outline"

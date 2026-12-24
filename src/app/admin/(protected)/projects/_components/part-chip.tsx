@@ -10,7 +10,7 @@ export function PartChip({ series, partNumber }: PartChipProps) {
   }
 
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-1.5">
       {/* A part can exist without a number: the chip is just left out */}
       {partNumber !== null && (
         <span className="shrink-0 rounded-md bg-status-completed px-1.5 py-0.5 text-xs font-semibold text-status-completed-foreground">

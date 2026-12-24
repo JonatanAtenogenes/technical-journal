@@ -5,6 +5,7 @@ import {
   adminListHref,
   type AdminListParams,
 } from '@/lib/content/projects/admin-list';
+import { cn } from '@/lib/utils';
 
 type ProjectPaginationProps = {
   params: AdminListParams;
@@ -49,13 +50,17 @@ export function ProjectPagination({
           {pages.map((number) => (
             <Button
               key={number}
-              variant={number === page ? 'secondary' : 'ghost'}
+              variant="ghost"
               size="icon-sm"
               nativeButton={false}
               render={<Link href={adminListHref(params, { page: number })} />}
               aria-label={`Page ${number}`}
               aria-current={number === page ? 'page' : undefined}
-              className="hidden md:inline-flex"
+              className={cn(
+                'hidden md:inline-flex',
+                number === page &&
+                  'bg-foreground text-background hover:bg-foreground hover:text-background dark:hover:bg-foreground',
+              )}
             >
               {number}
             </Button>

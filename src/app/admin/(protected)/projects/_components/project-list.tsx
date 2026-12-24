@@ -13,13 +13,17 @@ import type { AdminProjectListItem } from '@/lib/content/projects/mappers';
 import { formatAdminDate } from '@/lib/format-admin-date';
 import { PartChip } from './part-chip';
 import { ProjectRowActions } from './project-row-actions';
+import { cn } from '@/lib/utils';
 
 // Entries as cards on mobile and as a table from md up. It only renders
 // what it receives; filtering and sorting belong to each page.
 export function ProjectList({
   projects,
+  hideHeader = false,
 }: {
   projects: AdminProjectListItem[];
+  // Hides the column names on short lists. Screen readers still get them.
+  hideHeader?: boolean;
 }) {
   return (
     <>
@@ -60,14 +64,29 @@ export function ProjectList({
 
       {/* Desktop. The wrapper is what gets hidden: Table adds its own
           scroll container around the <table>. */}
-      <div className="hidden md:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
+      <div className="hidden overflow-hidden rounded-lg border bg-card md:block">
+        {/* table-fixed: the widths come from <colgroup>, so columns don't
+            move between pages and long titles are cut. The date waits for
+            lg: on a tablet it would leave no room for the title. */}
+        <Table className="table-fixed">
+          <colgroup>
+            <col />
+            <col className="w-[28%]" />
+            <col className="w-36" />
+            <col className="hidden w-28 lg:table-column" />
+            <col className="w-40" />
+          </colgroup>
+          <TableHeader
+            className={cn(
+              'bg-muted/50 [&_th]:h-9 [&_th]:text-xs [&_th]:text-muted-foreground',
+              hideHeader && 'sr-only',
+            )}
+          >
+            <TableRow className="hover:bg-transparent">
               <TableHead>Title</TableHead>
               <TableHead>Series</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Updated</TableHead>
+              <TableHead className="hidden lg:table-cell">Updated</TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -76,9 +95,7 @@ export function ProjectList({
           <TableBody>
             {projects.map((project) => (
               <TableRow key={project.id}>
-                {/* max-w-0 + w-full: the title takes the free space and is
-                    cut with an ellipsis instead of widening the table. */}
-                <TableCell className="w-full max-w-0 truncate font-medium">
+                <TableCell className="truncate font-medium">
                   <Link
                     href={`/admin/projects/${project.slug}`}
                     title={project.title}
@@ -87,7 +104,7 @@ export function ProjectList({
                     {project.title}
                   </Link>
                 </TableCell>
-                <TableCell>
+                <TableCell className="overflow-hidden">
                   <PartChip
                     series={project.series}
                     partNumber={project.partNumber}
@@ -99,7 +116,7 @@ export function ProjectList({
                     label={PROJECT_STATUS_LABELS[project.status]}
                   />
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className="hidden text-muted-foreground lg:table-cell">
                   {formatAdminDate(project.updatedAt)}
                 </TableCell>
                 <TableCell>

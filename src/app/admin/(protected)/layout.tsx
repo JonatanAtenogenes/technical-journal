@@ -37,6 +37,9 @@ export default async function AdminLayout({
             TJ
           </span>
           Technical Journal
+          <span className="hidden font-normal text-muted-foreground md:inline">
+            Admin
+          </span>
         </Link>
 
         <AdminTopNav counts={counts} />

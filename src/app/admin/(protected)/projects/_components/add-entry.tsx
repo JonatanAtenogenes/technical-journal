@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronRightIcon, PlusIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 
 type AddEntryProps = {
   shortcuts: { slug: string; title: string; nextPart: number }[];
@@ -50,7 +50,7 @@ export function AddEntry({ shortcuts }: AddEntryProps) {
                     Next part
                   </span>
                 </span>
-                <ChevronRightIcon
+                <PlusIcon
                   className="size-4 text-muted-foreground md:hidden"
                   aria-hidden="true"
                 />

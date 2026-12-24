@@ -11,7 +11,6 @@ import { createClient } from '@/lib/supabase/server';
 import { ProjectFilters } from './_components/project-filters';
 import { ProjectList } from './_components/project-list';
 import { ProjectPagination } from './_components/project-pagination';
-import { StatusChips } from './_components/status-chips';
 
 export default async function AllEntriesPage({
   searchParams,
@@ -48,9 +47,6 @@ export default async function AllEntriesPage({
       <ProjectFilters
         params={params}
         seriesOptions={getSeriesFilterOptions(projects)}
-      />
-      <StatusChips
-        params={params}
         allCount={list.allCount}
         counts={list.counts}
       />
