@@ -31,7 +31,7 @@ import {
 import { renderMdxPreview } from '@/app/admin/(protected)/projects/preview-actions';
 import type { CreateProjectInput } from '@/lib/content/projects/schema';
 import { LINK_ICONS, type LinkIcon } from '@/lib/content/projects/constants';
-import { DeleteProjectButton } from './delete-project-button';
+import { HideProjectButton } from './hide-project-button';
 import { CoverImageUploader } from './cover-image-uploader';
 
 type LocaleContent = CreateProjectInput['en'];
@@ -320,10 +320,9 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
             </Button>
           )}
           {isEditMode && isLastStep && (
-            <DeleteProjectButton
+            <HideProjectButton
               projectId={initialData!.id}
               projectTitle={en.title || slug}
-              variant="full"
             />
           )}
         </div>

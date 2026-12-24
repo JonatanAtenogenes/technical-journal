@@ -1,5 +1,6 @@
 'use server';
 
+import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createProjectSchema } from '@/lib/content/projects/schema';
 import { hideProject, saveProject } from '@/lib/content/projects/commands';
@@ -41,7 +42,13 @@ export async function updateProject(
   redirect(`/admin/projects/${parsed.data.meta.slug}`);
 }
 
-export async function softDeleteProject(projectId: string): Promise<Result> {
+// The editor has to leave: its project no longer exists for the admin. A
+// list stays where it is and only reloads its data, so hiding a row keeps
+// the current page and filters.
+export async function softDeleteProject(
+  projectId: string,
+  from: 'list' | 'editor',
+): Promise<Result> {
   const auth = await requireAdmin();
   if (!auth) return fail('Not authorized.');
 
@@ -49,5 +56,8 @@ export async function softDeleteProject(projectId: string): Promise<Result> {
   if (!hidden.success) return hidden;
 
   revalidatePublicSite();
-  redirect('/admin');
+  if (from === 'editor') redirect('/admin');
+
+  refresh();
+  return hidden;
 }

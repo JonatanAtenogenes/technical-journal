@@ -9,6 +9,15 @@ export const PROJECT_STATUSES = [
 ] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
+// English names for the admin. The public site translates them through
+// `projectStatus` in the message files.
+export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
+  completed: 'Completed',
+  'in-progress': 'In progress',
+  paused: 'Paused',
+  archived: 'Archived',
+};
+
 // Adding an icon: append it here, map it in case-study-hero.tsx (the
 // compiler flags the missing entry) and add its text under `linkLabels`
 // in both message files. No migration needed: Zod guards every write,
