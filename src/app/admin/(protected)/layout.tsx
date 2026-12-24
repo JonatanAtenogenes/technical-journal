@@ -22,7 +22,9 @@ export default async function AdminLayout({
   const counts = await getAdminCounts(supabase);
 
   return (
-    <div className="flex min-h-screen flex-col">
+    // scrollbar-color is inherited, so every scrolling area inside the
+    // admin (status chips, wide tables) gets the app's color from here.
+    <div className="flex min-h-screen flex-col [scrollbar-color:var(--primary)_transparent]">
       <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-5 border-b bg-background px-4 md:px-6">
         <Link
           href="/admin"
