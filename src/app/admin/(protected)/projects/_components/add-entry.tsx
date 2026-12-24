@@ -6,7 +6,8 @@ type AddEntryProps = {
 };
 
 // "New project" plus a shortcut to the next part of the latest series.
-// Stacked rows on mobile, one row of cards from md up.
+// On mobile the shortcuts are rows of a single card; from md up each one
+// is its own card, next to "New project".
 export function AddEntry({ shortcuts }: AddEntryProps) {
   return (
     <section className="space-y-3">
@@ -28,29 +29,35 @@ export function AddEntry({ shortcuts }: AddEntryProps) {
           </span>
         </Link>
 
-        {shortcuts.map((series) => (
-          <Link
-            key={series.slug}
-            href={`/admin/projects/new?series=${series.slug}`}
-            className="flex min-h-12 items-center gap-2.5 rounded-lg border bg-card px-3.5 py-2.5 transition-colors hover:bg-muted md:flex-col md:items-start md:p-4"
-          >
-            <span className="shrink-0 rounded-md bg-status-completed px-1.5 py-0.5 text-xs font-semibold text-status-completed-foreground">
-              Part {series.nextPart}
-            </span>
-            <span className="min-w-0 flex-1 md:w-full">
-              <span className="block truncate text-sm font-medium md:text-base md:font-semibold">
-                {series.title}
-              </span>
-              <span className="hidden text-xs text-muted-foreground md:block">
-                Next part
-              </span>
-            </span>
-            <ChevronRightIcon
-              className="size-4 text-muted-foreground md:hidden"
-              aria-hidden="true"
-            />
-          </Link>
-        ))}
+        {shortcuts.length > 0 && (
+          // md:contents removes this box from the layout, so its links
+          // become cells of the grid above.
+          <div className="divide-y overflow-hidden rounded-lg border bg-card md:contents">
+            {shortcuts.map((series) => (
+              <Link
+                key={series.slug}
+                href={`/admin/projects/new?series=${series.slug}`}
+                className="flex min-h-12 items-center gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-muted md:flex-col md:items-start md:rounded-lg md:border md:bg-card md:p-4 md:hover:bg-muted"
+              >
+                <span className="shrink-0 rounded-md bg-status-completed px-1.5 py-0.5 text-xs font-semibold text-status-completed-foreground">
+                  Part {series.nextPart}
+                </span>
+                <span className="min-w-0 flex-1 md:w-full">
+                  <span className="block truncate text-sm font-medium md:text-base md:font-semibold">
+                    {series.title}
+                  </span>
+                  <span className="hidden text-xs text-muted-foreground md:block">
+                    Next part
+                  </span>
+                </span>
+                <ChevronRightIcon
+                  className="size-4 text-muted-foreground md:hidden"
+                  aria-hidden="true"
+                />
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
