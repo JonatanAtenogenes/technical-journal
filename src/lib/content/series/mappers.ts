@@ -1,5 +1,7 @@
 import type { TableRow } from '@/lib/content/database';
 import type {
+  PartLink,
+  PartNavigation,
   Series,
   SeriesDetail,
   SeriesProjectEntry,
@@ -24,11 +26,15 @@ export type SeriesListRow = SeriesBaseRow & {
 function seriesStartYear(parts: SeriesListRow['projects']): number {
   const partOne = parts.find((part) => part.part_number === 1);
   if (partOne) return partOne.start_year;
-  if (parts.length > 0) {
-    return Math.min(...parts.map((part) => part.start_year));
+
+  // The list query only returns series with visible parts (projects!inner),
+  // so an empty list means that query changed. Failing loudly beats
+  // inventing a year that would hide the problem.
+  if (parts.length === 0) {
+    throw new Error('seriesStartYear: series has no visible parts');
   }
-  // A series without visible parts. Phase 5 stops listing these.
-  return new Date().getFullYear();
+
+  return Math.min(...parts.map((part) => part.start_year));
 }
 
 export function toSeries(
@@ -56,6 +62,24 @@ export function toSeriesDetail(
     title: i18n.title,
     description: i18n.description,
     projects: parts,
+  };
+}
+
+// Neighbours of the current part. parts is already in reading order and
+// holds only visible parts translated into the page's locale.
+export function toPartNavigation(
+  seriesSlug: string,
+  seriesTitle: string,
+  parts: PartLink[],
+  currentSlug: string,
+): PartNavigation {
+  const index = parts.findIndex((part) => part.slug === currentSlug);
+
+  return {
+    seriesSlug,
+    seriesTitle,
+    previous: index > 0 ? (parts[index - 1] ?? null) : null,
+    next: index >= 0 ? (parts[index + 1] ?? null) : null,
   };
 }
 

@@ -15,7 +15,7 @@ export type ProjectCardRow = Pick<
 
 export type ProjectTranslationRow = Pick<
   TableRow<'project_i18n'>,
-  'title' | 'description' | 'category'
+  'title' | 'description' | 'category' | 'part_tags'
 >;
 
 export function toProject(
@@ -33,6 +33,7 @@ export function toProject(
     title: i18n.title,
     category: i18n.category ?? '',
     description: i18n.description,
+    partTags: i18n.part_tags,
   };
 }
 

@@ -38,13 +38,13 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck
-        run: pnpm exec tsc --noEmit
+        run: pnpm typecheck
 
       - name: Lint
         run: pnpm lint
 
       - name: Format
-        run: pnpm exec prettier --check src next.config.ts
+        run: pnpm format:check
 
       - name: Build
         run: pnpm build

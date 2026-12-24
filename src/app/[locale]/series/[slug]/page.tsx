@@ -3,10 +3,12 @@ import { createStaticClient } from '@/lib/supabase/static';
 import { getSeries, getSeriesSlugs } from '@/lib/content/series/queries';
 import { routing } from '@/i18n/routing';
 import { notFound } from 'next/navigation';
-import { Badge } from '@/components/ui/badge';
 import ProjectCard from '@/components/home/project-card';
 import CaseStudyHeader from '@/components/case-study/case-study-header';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import type { Metadata } from 'next';
+import { localizedAlternates, localizedOpenGraph } from '@/lib/metadata';
+import TagBadge from '@/components/shared/tag-badge';
 
 type SeriesPageProps = {
   params: Promise<{ locale: Locale; slug: string }>;
@@ -22,6 +24,26 @@ export async function generateStaticParams() {
   return routing.locales.flatMap((locale) =>
     slugs.map((slug) => ({ locale, slug })),
   );
+}
+
+export async function generateMetadata({
+  params,
+}: SeriesPageProps): Promise<Metadata> {
+  const { locale, slug } = await params;
+  const series = await getSeries(createStaticClient(), locale, slug);
+
+  // A hidden or empty series is a 404 in the page itself.
+  if (!series) return {};
+
+  return {
+    title: series.title,
+    description: series.description,
+    alternates: localizedAlternates(`/series/${slug}`, locale),
+    openGraph: localizedOpenGraph(`/series/${slug}`, locale, {
+      title: series.title,
+      description: series.description,
+    }),
+  };
 }
 
 export default async function SeriesPage({ params }: SeriesPageProps) {
@@ -54,9 +76,7 @@ export default async function SeriesPage({ params }: SeriesPageProps) {
 
             <div className={'mt-8 flex flex-wrap gap-2'}>
               {series.tags.map((tag) => (
-                <Badge key={tag} variant={'secondary'}>
-                  {tag}
-                </Badge>
+                <TagBadge key={tag} tag={tag} />
               ))}
             </div>
           </div>

@@ -1,13 +1,14 @@
 import 'server-only';
 import type { Locale } from 'next-intl';
 import type { TypedSupabaseClient } from '@/lib/supabase/types';
-import type { Series, SeriesDetail } from '@/lib/types/project';
+import type { PartNavigation, Series, SeriesDetail } from '@/lib/types/project';
 import { throwQueryError } from '@/lib/content/errors';
 import { pickTranslation } from '@/lib/content/i18n';
 import { toProject } from '@/lib/content/projects/mappers';
 import { PROJECT_CARD_COLUMNS } from '@/lib/content/projects/queries';
 import {
   toAdminSeriesListItem,
+  toPartNavigation,
   toSeries,
   toSeriesDetail,
   toSeriesFormData,
@@ -16,15 +17,16 @@ import {
 const SERIES_LIST_COLUMNS = `
   slug, tags,
   series_i18n ( locale, title, description ),
-  projects ( part_number, start_year )
+  projects!inner ( part_number, start_year )
 ` as const;
 
 // Parts reuse the project card select, so ProjectCard renders them
-// exactly like standalone projects.
+// exactly like standalone projects. !inner drops a series with no
+// visible parts, together with the deleted_at filter on the parts.
 const SERIES_DETAIL_COLUMNS = `
   slug, tags,
   series_i18n ( locale, title, description ),
-  projects ( part_number, ${PROJECT_CARD_COLUMNS} )
+  projects!inner ( part_number, ${PROJECT_CARD_COLUMNS} )
 ` as const;
 
 // Visible series for the home page, newest first by their part 1.
@@ -36,8 +38,8 @@ export async function getSeriesList(
     .from('series')
     .select(SERIES_LIST_COLUMNS)
     .is('deleted_at', null)
-    // Filters the embedded parts, not the series: hidden parts don't
-    // count, but a series with only hidden parts is still returned.
+    // Filters the embedded parts. With projects!inner, a series whose
+    // parts are all hidden has no rows left and is not returned.
     .is('projects.deleted_at', null);
 
   if (error) throwQueryError('Failed to load series', error);
@@ -83,14 +85,68 @@ export async function getSeries(
   return toSeriesDetail(data, i18n, parts);
 }
 
-// Slugs for generateStaticParams. Called with the static client.
+// Only what the part navigation needs: titles and slugs, no cards.
+// !inner drops a series with no visible parts, as on the series page.
+const PART_NAVIGATION_COLUMNS = `
+  slug,
+  series_i18n ( locale, title ),
+  projects!inner ( slug, part_number, project_i18n ( locale, title ) )
+` as const;
+
+// The way back to a part's series and its neighbours. null when the
+// series is hidden or missing this translation: the part then shows
+// no series context, like a standalone project.
+export async function getPartNavigation(
+  supabase: TypedSupabaseClient,
+  locale: Locale,
+  seriesId: string,
+  currentSlug: string,
+): Promise<PartNavigation | null> {
+  const { data, error } = await supabase
+    .from('series')
+    .select(PART_NAVIGATION_COLUMNS)
+    .eq('id', seriesId)
+    .is('deleted_at', null)
+    .is('projects.deleted_at', null)
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
+    .maybeSingle();
+
+  if (error) {
+    throwQueryError(`Failed to load navigation for series ${seriesId}`, error);
+  }
+  if (!data) return null;
+
+  const i18n = pickTranslation(data.series_i18n, locale);
+  if (!i18n) return null;
+
+  // Same rule as the series page: a part without this translation is
+  // skipped, so the links never lead to a 404.
+  const parts = data.projects.flatMap((part) => {
+    const partI18n = pickTranslation(part.project_i18n, locale);
+    return partI18n
+      ? [
+          {
+            slug: part.slug,
+            title: partI18n.title,
+            partNumber: part.part_number,
+          },
+        ]
+      : [];
+  });
+
+  return toPartNavigation(data.slug, i18n.title, parts, currentSlug);
+}
+
+// Slugs for generateStaticParams. Called with the static client. Only
+// series with at least one visible part, like the list and the page.
 export async function getSeriesSlugs(
   supabase: TypedSupabaseClient,
 ): Promise<string[]> {
   const { data, error } = await supabase
     .from('series')
-    .select('slug')
-    .is('deleted_at', null);
+    .select('slug, projects!inner ( id )')
+    .is('deleted_at', null)
+    .is('projects.deleted_at', null);
 
   if (error) throwQueryError('Failed to load series slugs', error);
 

@@ -44,7 +44,7 @@ const emptyLocaleContent: LocaleContent = {
   mdx_content: '',
 };
 
-type LinkEntry = { label: string; url: string; icon: LinkIcon };
+type LinkEntry = { url: string; icon: LinkIcon };
 
 type ProjectFormProps = {
   seriesOptions: { id: string; label: string }[];
@@ -123,10 +123,11 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
     initialData?.meta.tags.join(', ') ?? '',
   ); // comma-separated
   // The icon is optional in the data but the select always needs a value.
-  // external-link is also what the public page shows for a link without one.
+  // external-link is also what the public page shows for a link without
+  // one. The old label is dropped, so saving a project clears it.
   const [links, setLinks] = useState<LinkEntry[]>(
     initialData?.meta.links.map((link) => ({
-      ...link,
+      url: link.url,
       icon: link.icon ?? 'external-link',
     })) ?? [],
   );
@@ -140,7 +141,7 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
   );
 
   function addLink() {
-    setLinks((prev) => [...prev, { label: '', url: '', icon: 'github' }]);
+    setLinks((prev) => [...prev, { url: '', icon: 'github' }]);
   }
 
   function updateLink(index: number, patch: Partial<LinkEntry>) {
@@ -549,12 +550,6 @@ function BasicInfoStep({
         <div className="space-y-2">
           {links.map((link, i) => (
             <div key={i} className="flex flex-col gap-2 sm:flex-row">
-              <Input
-                placeholder="Label"
-                value={link.label}
-                onChange={(e) => updateLink(i, { label: e.target.value })}
-                className="sm:w-32"
-              />
               <Input
                 placeholder="https://..."
                 value={link.url}

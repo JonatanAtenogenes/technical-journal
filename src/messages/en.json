@@ -1,7 +1,11 @@
 {
+  "metadata": {
+    "siteTitle": "Technical Journal",
+    "siteDescription": "A collection of software engineering and data case studies documenting architecture, implementation and lessons learned."
+  },
   "header": {
     "brand": "Technical Journal",
-    "github": "Github",
+    "github": "GitHub",
     "portfolio": "Portfolio"
   },
   "hero": {
@@ -37,6 +41,22 @@
     "in-progress": "In Progress",
     "paused": "Paused",
     "archived": "Archived"
+  },
+  "partNavigation": {
+    "ariaLabel": "Series parts",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "tagPage": {
+    "eyebrow": "Tag",
+    "readings": "{count, plural, one {# reading} other {# readings}}",
+    "description": "Case studies and series parts that use {tag}.",
+    "projects": "Projects"
+  },
+  "linkLabels": {
+    "github": "GitHub",
+    "globe": "Live site",
+    "external-link": "Link"
   },
   "notFound": {
     "title": "Page not found",

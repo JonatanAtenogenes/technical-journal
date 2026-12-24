@@ -6,17 +6,43 @@ import { routing } from '@/i18n/routing';
 import { ReactNode } from 'react';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { notFound } from 'next/navigation';
-import { getMessages, setRequestLocale } from 'next-intl/server';
 import RootDocument from '@/components/layout/root-document';
+import LocaleHistoryGuard from '@/components/shared/locale-history-guard';
+import {
+  getMessages,
+  getTranslations,
+  setRequestLocale,
+} from 'next-intl/server';
+import { SITE_URL } from '@/lib/config/site';
 
-// Site-wide fallback metadata for the public site. No route overrides it
-// yet, so every page shares this title and description (per-page,
-// translated metadata is planned in the roadmap).
-export const metadata: Metadata = {
-  title: 'Technical Journal',
-  description:
-    'A collection of software engineering and data case studies documenting architecture, implementation and lessons learned.',
+type LocaleLayoutProps = {
+  params: Promise<{ locale: string }>;
 };
+
+// Site-wide metadata for the public site, in the page's locale. Pages set
+// their own title, description and alternates on top of this.
+export async function generateMetadata({
+  params,
+}: LocaleLayoutProps): Promise<Metadata> {
+  const { locale } = await params;
+  if (!hasLocale(routing.locales, locale)) return {};
+
+  // The locale is passed explicitly: without it, next-intl reads it from
+  // headers(), which would make every public route dynamic.
+  const t = await getTranslations({ locale, namespace: 'metadata' });
+
+  return {
+    metadataBase: new URL(SITE_URL),
+    title: {
+      default: t('siteTitle'),
+      // A page's title becomes "Page title · Technical Journal".
+      template: `%s · ${t('siteTitle')}`,
+    },
+    description: t('siteDescription'),
+    // Large image cards on X; other networks read Open Graph.
+    twitter: { card: 'summary_large_image' },
+  };
+}
 
 // Safety net for Render's ephemeral disk: pages regenerated after an admin
 // edit live on the instance's filesystem, and a restart (the free plan
@@ -49,6 +75,7 @@ export default async function LocaleLayout({
   return (
     <RootDocument lang={locale}>
       <NextIntlClientProvider messages={messages}>
+        <LocaleHistoryGuard />
         {children}
       </NextIntlClientProvider>
     </RootDocument>

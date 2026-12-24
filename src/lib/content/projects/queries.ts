@@ -16,19 +16,21 @@ import {
 export const PROJECT_CARD_COLUMNS = `
   slug, status, start_year, end_year, tags, links,
   cover:cover_image_id ( storage_path ),
-  project_i18n ( locale, title, description, category )
+  project_i18n ( locale, title, description, category, part_tags )
 ` as const;
 
 const PROJECT_DETAIL_COLUMNS = `
-  id, slug, status, start_year, end_year, tags, links,
+  id, slug, status, start_year, end_year, tags, links, series_id, part_number,
   cover:cover_image_id ( storage_path ),
-  project_i18n ( locale, title, description, category, mdx_content )
+  project_i18n ( locale, title, description, category, part_tags, mdx_content )
 ` as const;
 
 export type ProjectPageData = {
   project: Project;
   mdxContent: string;
   projectId: string;
+  seriesId: string | null;
+  partNumber: number | null;
 };
 
 // One visible project by slug. null means "doesn't exist in this locale"
@@ -55,6 +57,8 @@ export async function getProject(
     project: toProject(data, i18n),
     mdxContent: i18n.mdx_content,
     projectId: data.id,
+    seriesId: data.series_id,
+    partNumber: data.part_number,
   };
 }
 
