@@ -204,7 +204,7 @@ export async function getSeriesForEdit(
   return data ? toSeriesFormData(data) : null;
 }
 
-// { id, label } pairs for the series picker in the project form.
+// { id, slug, label } for the series picker in the project form.
 // Throws instead of returning [] on failure: an empty picker would let
 // a part be saved as standalone by accident.
 export async function listSeriesOptions(supabase: TypedSupabaseClient) {
@@ -219,6 +219,7 @@ export async function listSeriesOptions(supabase: TypedSupabaseClient) {
 
   return data.map((row) => ({
     id: row.id,
+    slug: row.slug,
     label: row.series_i18n[0]?.title ?? row.slug,
   }));
 }

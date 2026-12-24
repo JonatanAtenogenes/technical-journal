@@ -1,120 +1,84 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { ArrowRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { DeleteProjectButton } from './projects/_components/delete-project-button';
+import { getNextPartShortcuts } from '@/lib/content/projects/admin-list';
 import { listProjectsForAdmin } from '@/lib/content/projects/queries';
+import { createClient } from '@/lib/supabase/server';
+import { AddEntry } from './projects/_components/add-entry';
+import { ProjectList } from './projects/_components/project-list';
 
-export default async function AdminProjectsPage() {
+const RECENT_COUNT = 5;
+
+// Start page of the admin, made for adding more than for editing. The
+// full list, with search and filters, lives in /admin/projects.
+export default async function AdminHomePage() {
   const supabase = await createClient();
   const projects = await listProjectsForAdmin(supabase);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex items-baseline gap-2.5">
         <h1 className="text-2xl font-semibold">Projects</h1>
-        {/* Base UI pattern: render prop instead of asChild */}
-        <Button
-          nativeButton={false}
-          render={<Link href="/admin/projects/new" />}
-        >
-          New project
-        </Button>
+        <span className="text-sm text-muted-foreground">
+          {projects.length} entries
+        </span>
       </div>
 
-      {projects.length === 0 && (
-        <p className="text-center text-muted-foreground">No projects yet.</p>
-      )}
+      <AddEntry shortcuts={getNextPartShortcuts(projects)} />
 
-      {/* Mobile: stacked cards, one per project. Hidden from md up. */}
-      <div className="flex flex-col gap-3 md:hidden">
-        {projects.map((project) => (
-          <div key={project.id} className="rounded-lg border p-4 space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <span className="font-medium">{project.title}</span>
-              <Badge variant="outline">{project.status}</Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">{project.slug}</p>
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-xs text-muted-foreground">
-                {project.seriesSlug ?? 'No series'} ·{' '}
-                {new Date(project.updatedAt).toLocaleDateString()}
-              </span>
-              {/* Base UI pattern: render prop instead of asChild */}
-              <Button
-                nativeButton={false}
-                render={<Link href={`/admin/projects/${project.slug}`} />}
-                variant="ghost"
-                size="sm"
-              >
-                Edit
-              </Button>
-              <DeleteProjectButton
-                projectId={project.id}
-                projectTitle={project.title}
-                variant="icon"
-              />
-            </div>
-          </div>
-        ))}
-      </div>
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold">Recently updated</h2>
+          {projects.length > 0 && (
+            <SeeAllButton
+              count={projects.length}
+              variant="ghost"
+              className="hidden text-status-completed-foreground md:inline-flex"
+            />
+          )}
+        </div>
 
-      {/* Desktop: full table. Hidden below md. */}
-      <Table className="hidden md:table">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Title</TableHead>
-            <TableHead>Slug</TableHead>
-            <TableHead>Series</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Updated</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {projects.map((project) => (
-            <TableRow key={project.id}>
-              <TableCell className="font-medium">{project.title}</TableCell>
-              <TableCell className="text-muted-foreground">
-                {project.slug}
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                {project.seriesSlug ?? '—'}
-              </TableCell>
-              <TableCell>
-                <Badge variant="outline">{project.status}</Badge>
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                {new Date(project.updatedAt).toLocaleDateString()}
-              </TableCell>
-              <TableCell className="text-right">
-                {/* Base UI pattern: render prop instead of asChild */}
-                <Button
-                  nativeButton={false}
-                  render={<Link href={`/admin/projects/${project.slug}`} />}
-                  variant="ghost"
-                  size="sm"
-                >
-                  Edit
-                </Button>
-                <DeleteProjectButton
-                  projectId={project.id}
-                  projectTitle={project.title}
-                  variant="icon"
-                />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+        {projects.length === 0 ? (
+          <p className="text-muted-foreground">No entries yet.</p>
+        ) : (
+          <>
+            {/* The query returns them last updated first. */}
+            <ProjectList
+              projects={projects.slice(0, RECENT_COUNT)}
+              hideHeader
+            />
+            <SeeAllButton
+              count={projects.length}
+              variant="outline"
+              className="h-11 w-full md:hidden"
+            />
+          </>
+        )}
+      </section>
     </div>
+  );
+}
+
+// Shown twice: next to the heading on desktop, under the list on mobile,
+// where it's closer to the thumb.
+function SeeAllButton({
+  count,
+  variant,
+  className,
+}: {
+  count: number;
+  variant: 'ghost' | 'outline';
+  className: string;
+}) {
+  return (
+    <Button
+      variant={variant}
+      className={className}
+      nativeButton={false}
+      render={<Link href="/admin/projects" />}
+    >
+      See all {count} entries
+      <ArrowRightIcon data-icon="inline-end" />
+    </Button>
   );
 }

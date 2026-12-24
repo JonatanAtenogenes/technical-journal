@@ -41,9 +41,13 @@ export function toProject(
 
 export type AdminProjectListRow = Pick<
   TableRow<'projects'>,
-  'id' | 'slug' | 'status' | 'updated_at'
+  'id' | 'slug' | 'status' | 'updated_at' | 'part_number'
 > & {
-  series: Pick<TableRow<'series'>, 'slug'> | null;
+  series:
+    | (Pick<TableRow<'series'>, 'slug'> & {
+        series_i18n: Pick<TableRow<'series_i18n'>, 'locale' | 'title'>[];
+      })
+    | null;
   project_i18n: Pick<TableRow<'project_i18n'>, 'title'>[];
 };
 
@@ -53,12 +57,20 @@ export function toAdminProjectListItem(row: AdminProjectListRow) {
     slug: row.slug,
     status: row.status,
     updatedAt: row.updated_at,
-    seriesSlug: row.series?.slug ?? null,
+    // null for a standalone project.
+    series: row.series && {
+      slug: row.series.slug,
+      title:
+        pickTranslation(row.series.series_i18n, 'en')?.title ?? row.series.slug,
+    },
+    partNumber: row.part_number,
     // The admin always shows the English title; the query only returns
     // projects that have one, the slug is just a safety net.
     title: row.project_i18n[0]?.title ?? row.slug,
   };
 }
+
+export type AdminProjectListItem = ReturnType<typeof toAdminProjectListItem>;
 
 type ProjectEditTranslationRow = Pick<
   TableRow<'project_i18n'>,

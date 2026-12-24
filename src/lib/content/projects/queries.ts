@@ -102,8 +102,8 @@ export async function getProjectSlugs(
 // ---- Admin reads (session client) ----
 
 const ADMIN_PROJECT_LIST_COLUMNS = `
-  id, slug, status, updated_at,
-  series:series_id ( slug ),
+  id, slug, status, updated_at, part_number,
+  series:series_id ( slug, series_i18n ( locale, title ) ),
   project_i18n!inner ( title )
 ` as const;
 
