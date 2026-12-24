@@ -48,6 +48,9 @@ type LinkEntry = { url: string; icon: LinkIcon };
 
 type ProjectFormProps = {
   seriesOptions: { id: string; label: string }[];
+  // Create mode only: series and part already chosen, when the form is
+  // opened from a "next part" shortcut. Both can still be changed.
+  defaults?: { seriesId: string; partNumber: number };
   // When provided, the form runs in edit mode: fields are pre-filled,
   // submit calls updateProject instead of createProject, and a delete
   // button is shown. Absent (create mode) means an empty form.
@@ -96,7 +99,11 @@ const ICON_ITEMS = LINK_ICONS.map((icon) => ({ label: icon, value: icon }));
 // case; this sentinel only exists so the option can be picked in the UI.
 const NO_SERIES = 'none';
 
-export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
+export function ProjectForm({
+  seriesOptions,
+  defaults,
+  initialData,
+}: ProjectFormProps) {
   const isEditMode = Boolean(initialData);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -114,10 +121,10 @@ export function ProjectForm({ seriesOptions, initialData }: ProjectFormProps) {
     initialData?.meta.end_year?.toString() ?? '',
   );
   const [seriesId, setSeriesId] = useState<string>(
-    initialData?.meta.series_id ?? '',
+    initialData?.meta.series_id ?? defaults?.seriesId ?? '',
   );
   const [partNumber, setPartNumber] = useState(
-    initialData?.meta.part_number?.toString() ?? '',
+    (initialData?.meta.part_number ?? defaults?.partNumber)?.toString() ?? '',
   );
   const [tagsInput, setTagsInput] = useState(
     initialData?.meta.tags.join(', ') ?? '',

@@ -174,3 +174,37 @@ export function getSeriesFilterOptions(entries: AdminProjectListItem[]) {
     (a, b) => a.label.localeCompare(b.label),
   );
 }
+
+const NEXT_PART_SHORTCUTS = 3;
+
+// Number for the next part of a series: one more than its highest part.
+// A gap left by a missing number is not reused.
+export function getNextPartNumber(
+  entries: AdminProjectListItem[],
+  seriesSlug: string,
+): number {
+  const numbers = entries
+    .filter((entry) => entry.series?.slug === seriesSlug)
+    .map((entry) => entry.partNumber ?? 0);
+
+  return Math.max(0, ...numbers) + 1;
+}
+
+// The series worked on most recently, each with its next part. Expects
+// the entries as the query returns them, last updated first.
+export function getNextPartShortcuts(entries: AdminProjectListItem[]) {
+  return getRecentSeries(entries).map((series) => ({
+    ...series,
+    nextPart: getNextPartNumber(entries, series.slug),
+  }));
+}
+
+function getRecentSeries(entries: AdminProjectListItem[]) {
+  // A Map keeps the order in which each series first appears.
+  const recent = new Map<string, { slug: string; title: string }>();
+  for (const { series } of entries) {
+    if (series && !recent.has(series.slug)) recent.set(series.slug, series);
+    if (recent.size === NEXT_PART_SHORTCUTS) break;
+  }
+  return [...recent.values()];
+}

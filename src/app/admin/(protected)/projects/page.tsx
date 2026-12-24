@@ -24,7 +24,7 @@ export default async function AllEntriesPage({
   const list = getAdminListPage(projects, params);
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex items-end justify-between gap-4">
         <div>
           <Link
