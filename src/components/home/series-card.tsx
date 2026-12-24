@@ -1,9 +1,9 @@
 import { Series } from '@/lib/types/project';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowRightIcon, LayersIcon } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { useTranslations } from 'next-intl';
+import TagBadge from '@/components/shared/tag-badge';
 
 export default function SeriesCard({ series }: { series: Series }) {
   const t = useTranslations('seriesCard');
@@ -22,9 +22,7 @@ export default function SeriesCard({ series }: { series: Series }) {
 
       <div className="flex flex-wrap gap-2">
         {series.tags.map((tag) => (
-          <Badge key={tag} variant={'secondary'}>
-            {tag}
-          </Badge>
+          <TagBadge key={tag} tag={tag} />
         ))}
       </div>
 

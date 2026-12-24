@@ -68,3 +68,20 @@ export type PartNavigation = {
   previous: PartLink | null;
   next: PartLink | null;
 };
+
+// A series as it appears on a tag page: only its parts that carry the tag.
+export type TagSeriesGroup = {
+  slug: string;
+  title: string;
+  parts: SeriesProjectEntry[];
+};
+
+// Everything a tag page shows: the readings that carry the tag, grouped
+// by series, plus the standalone projects.
+export type TagPage = {
+  slug: string;
+  name: string;
+  readingCount: number;
+  series: TagSeriesGroup[];
+  standalone: Project[];
+};
