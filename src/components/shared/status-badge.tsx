@@ -8,6 +8,24 @@ const STATUS_STYLES: Record<ProjectStatus, string> = {
   archived: 'bg-muted text-muted-foreground',
 };
 
+const DOT_STYLES: Record<ProjectStatus, string> = {
+  completed: 'bg-status-completed-dot',
+  'in-progress': 'bg-status-progress-dot',
+  paused: 'bg-muted-foreground',
+  archived: 'bg-muted-foreground/50',
+};
+
+// The colored dot alone, for places that show a status without the badge.
+// Decorative: the status name is always written next to it.
+export function StatusDot({ status }: { status: ProjectStatus }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('size-1.5 shrink-0 rounded-full', DOT_STYLES[status])}
+    />
+  );
+}
+
 type StatusBadgeProps = {
   status: ProjectStatus;
   // The text comes from outside: the admin is only in English, the public
@@ -23,8 +41,7 @@ export default function StatusBadge({ status, label }: StatusBadgeProps) {
         STATUS_STYLES[status],
       )}
     >
-      {/* bg-current: the dot always matches the text color */}
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+      <StatusDot status={status} />
       {label}
     </span>
   );

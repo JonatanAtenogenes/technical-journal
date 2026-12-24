@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { StatusDot } from '@/components/shared/status-badge';
 import {
   PROJECT_STATUSES,
   PROJECT_STATUS_LABELS,
@@ -49,6 +50,7 @@ export function StatusChips({ params, allCount, counts }: StatusChipsProps) {
                 : 'bg-card hover:bg-muted',
             )}
           >
+            {chip.status && <StatusDot status={chip.status} />}
             {chip.label}
             <span className={active ? 'opacity-70' : 'text-muted-foreground'}>
               {chip.count}
