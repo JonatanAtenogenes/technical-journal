@@ -1,6 +1,7 @@
 import type { Project } from '@/lib/types/project';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import TagBadge from '@/components/shared/tag-badge';
 
 type ProjectTagsProps = {
   project: Pick<Project, 'partTags' | 'tags'>;
@@ -24,9 +25,7 @@ export default function ProjectTags({ project, className }: ProjectTagsProps) {
         </Badge>
       ))}
       {project.tags.map((tag) => (
-        <Badge key={tag} variant={'secondary'}>
-          {tag}
-        </Badge>
+        <TagBadge key={tag} tag={tag} />
       ))}
     </div>
   );

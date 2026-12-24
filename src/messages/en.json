@@ -47,6 +47,12 @@
     "previous": "Previous",
     "next": "Next"
   },
+  "tagPage": {
+    "eyebrow": "Tag",
+    "readings": "{count, plural, one {# reading} other {# readings}}",
+    "description": "Case studies and series parts that use {tag}.",
+    "projects": "Projects"
+  },
   "linkLabels": {
     "github": "GitHub",
     "globe": "Live site",
