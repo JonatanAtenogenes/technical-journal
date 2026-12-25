@@ -3,6 +3,7 @@ import { getNextPartNumber } from '@/lib/content/projects/admin-list';
 import { listProjectsForAdmin } from '@/lib/content/projects/queries';
 import { listSeriesOptions } from '@/lib/content/series/queries';
 import { createClient } from '@/lib/supabase/server';
+import { getCurrentYear } from '@/lib/format-admin-date';
 
 // /admin/projects/new?series=<slug> opens the form with that series and
 // its next part already set. The number is worked out here instead of
@@ -21,24 +22,23 @@ export default async function NewProjectPage({
 
   // An unknown series just opens the empty form.
   const series = seriesOptions.find((option) => option.slug === seriesSlug);
-  const defaults = series && {
-    seriesId: series.id,
-    partNumber: getNextPartNumber(projects, series.slug),
-  };
+  const nextPart = series && getNextPartNumber(projects, series.slug);
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">
-        {defaults
-          ? `New part ${defaults.partNumber} · ${series.label}`
-          : 'New project'}
+        {series ? `New part ${nextPart} · ${series.label}` : 'New project'}
       </h1>
       {/* key: the form reads its defaults only once, so another series
           needs a fresh form. */}
       <ProjectForm
         key={series?.id}
         seriesOptions={seriesOptions}
-        defaults={defaults}
+        defaults={{
+          startYear: getCurrentYear(),
+          seriesId: series?.id,
+          partNumber: nextPart,
+        }}
       />
     </div>
   );

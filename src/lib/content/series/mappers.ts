@@ -7,6 +7,7 @@ import type {
   SeriesProjectEntry,
 } from '@/lib/types/project';
 import { pickTranslation } from '@/lib/content/i18n';
+import { nextPartNumber } from '@/lib/content/projects/admin-list';
 
 type SeriesBaseRow = Pick<TableRow<'series'>, 'slug' | 'tags'>;
 
@@ -85,9 +86,15 @@ export function toPartNavigation(
 
 // ---- Admin ----
 
-export type AdminSeriesListRow = Pick<TableRow<'series'>, 'id' | 'slug'> & {
+export type AdminSeriesListRow = Pick<
+  TableRow<'series'>,
+  'id' | 'slug' | 'updated_at'
+> & {
   series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
-  projects: Pick<TableRow<'projects'>, 'id'>[];
+  projects: Pick<
+    TableRow<'projects'>,
+    'id' | 'status' | 'part_number' | 'updated_at'
+  >[];
 };
 
 export function toAdminSeriesListItem(row: AdminSeriesListRow) {
@@ -95,10 +102,19 @@ export function toAdminSeriesListItem(row: AdminSeriesListRow) {
     id: row.id,
     slug: row.slug,
     title: row.series_i18n[0]?.title ?? row.slug,
-    // Only visible parts arrive: the query filters the embed.
-    partCount: row.projects.length,
+    // Only visible parts arrive, in reading order: the query does both.
+    parts: row.projects.map((part) => ({ id: part.id, status: part.status })),
+    nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
+    // Last change to the series or any of its parts. ISO dates from the
+    // same source compare correctly as text.
+    updatedAt: row.projects.reduce(
+      (latest, part) => (part.updated_at > latest ? part.updated_at : latest),
+      row.updated_at,
+    ),
   };
 }
+
+export type AdminSeriesListItem = ReturnType<typeof toAdminSeriesListItem>;
 
 type SeriesEditTranslationRow = Pick<
   TableRow<'series_i18n'>,
@@ -107,9 +123,6 @@ type SeriesEditTranslationRow = Pick<
 
 export type SeriesEditRow = Pick<TableRow<'series'>, 'id' | 'slug' | 'tags'> & {
   series_i18n: SeriesEditTranslationRow[];
-  projects: (Pick<TableRow<'projects'>, 'slug' | 'part_number'> & {
-    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
-  })[];
 };
 
 function toFormTranslation(row: SeriesEditTranslationRow | undefined) {
@@ -119,20 +132,44 @@ function toFormTranslation(row: SeriesEditTranslationRow | undefined) {
   };
 }
 
-// Shapes a series row into the edit form's initialData plus the
-// read-only list of its visible parts.
+// Shapes a series row into the edit form's initialData.
 export function toSeriesFormData(row: SeriesEditRow) {
   return {
-    initialData: {
-      id: row.id,
-      meta: { slug: row.slug, tags: row.tags },
-      en: toFormTranslation(pickTranslation(row.series_i18n, 'en')),
-      es: toFormTranslation(pickTranslation(row.series_i18n, 'es')),
-    },
-    projects: row.projects.map((part) => ({
+    id: row.id,
+    meta: { slug: row.slug, tags: row.tags },
+    en: toFormTranslation(pickTranslation(row.series_i18n, 'en')),
+    es: toFormTranslation(pickTranslation(row.series_i18n, 'es')),
+  };
+}
+
+export type AdminSeriesDetailRow = SeriesEditRow & {
+  projects: (Pick<
+    TableRow<'projects'>,
+    'id' | 'slug' | 'status' | 'part_number'
+  > & {
+    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
+  })[];
+};
+
+// The series page of the admin, in English like the rest of it.
+export function toAdminSeriesDetail(row: AdminSeriesDetailRow) {
+  const i18n = pickTranslation(row.series_i18n, 'en');
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    tags: row.tags,
+    title: i18n?.title ?? row.slug,
+    description: i18n?.description ?? '',
+    parts: row.projects.map((part) => ({
+      id: part.id,
       slug: part.slug,
+      status: part.status,
       partNumber: part.part_number,
       title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
     })),
+    nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
   };
 }
+
+export type AdminSeriesDetail = ReturnType<typeof toAdminSeriesDetail>;

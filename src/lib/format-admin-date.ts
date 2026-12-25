@@ -13,6 +13,12 @@ const yearOnly = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
+// The current year for the author, also on the evening of December 31,
+// when it's already next year for a server in UTC.
+export function getCurrentYear(): number {
+  return Number(yearOnly.format(new Date()));
+}
+
 // "23 Dec", or "23 Dec 2025" when it isn't from the current year.
 export function formatAdminDate(iso: string): string {
   const date = new Date(iso);

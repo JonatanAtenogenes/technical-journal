@@ -12,6 +12,7 @@ import {
   toSeries,
   toSeriesDetail,
   toSeriesFormData,
+  toAdminSeriesDetail,
 } from './mappers';
 
 const SERIES_LIST_COLUMNS = `
@@ -156,18 +157,24 @@ export async function getSeriesSlugs(
 // ---- Admin reads (session client) ----
 
 const ADMIN_SERIES_LIST_COLUMNS = `
-  id, slug,
+  id, slug, updated_at,
   series_i18n!inner ( title ),
-  projects ( id )
+  projects ( id, status, part_number, updated_at )
+` as const;
+
+const ADMIN_SERIES_DETAIL_COLUMNS = `
+  id, slug, tags,
+  series_i18n ( locale, title, description ),
+  projects ( id, slug, status, part_number, project_i18n ( locale, title ) )
 ` as const;
 
 const SERIES_EDIT_COLUMNS = `
   id, slug, tags,
-  series_i18n ( locale, title, description ),
-  projects ( slug, part_number, project_i18n ( locale, title ) )
+  series_i18n ( locale, title, description )
 ` as const;
 
-// Visible series for the admin list, with their count of visible parts.
+// Visible series for the admin list with their visible parts, the ones
+// worked on most recently first.
 export async function listSeriesForAdmin(supabase: TypedSupabaseClient) {
   const { data, error } = await supabase
     .from('series')
@@ -176,16 +183,39 @@ export async function listSeriesForAdmin(supabase: TypedSupabaseClient) {
     .eq('series_i18n.locale', 'en')
     // Hidden parts don't count: before, the list counted them too.
     .is('projects.deleted_at', null)
-    .order('slug');
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true });
 
   if (error) throwQueryError('Failed to load series', error);
 
-  return data.map(toAdminSeriesListItem);
+  // Sorted here because the date comes from the parts, not from a column
+  // of the series.
+  return data
+    .map(toAdminSeriesListItem)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-// A visible series shaped for the edit form, with its visible parts in
-// reading order, or null if it doesn't exist. Hidden parts belong in the
-// future trash view (phase 6.5), not in the main edit screen.
+// A visible series with its visible parts in reading order, or null if it
+// doesn't exist. Unlike the public page, a series without parts is
+// returned too: that's where its first part is added.
+export async function getSeriesForAdmin(
+  supabase: TypedSupabaseClient,
+  slug: string,
+) {
+  const { data, error } = await supabase
+    .from('series')
+    .select(ADMIN_SERIES_DETAIL_COLUMNS)
+    .eq('slug', slug)
+    .is('deleted_at', null)
+    .is('projects.deleted_at', null)
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
+    .maybeSingle();
+
+  if (error) throwQueryError(`Failed to load series "${slug}"`, error);
+
+  return data ? toAdminSeriesDetail(data) : null;
+}
+
+// A visible series shaped for the edit form, or null if it doesn't exist.
 export async function getSeriesForEdit(
   supabase: TypedSupabaseClient,
   slug: string,
@@ -195,8 +225,6 @@ export async function getSeriesForEdit(
     .select(SERIES_EDIT_COLUMNS)
     .eq('slug', slug)
     .is('deleted_at', null)
-    .is('projects.deleted_at', null)
-    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
     .maybeSingle();
 
   if (error) throwQueryError(`Failed to load series "${slug}"`, error);

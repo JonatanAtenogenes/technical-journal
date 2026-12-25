@@ -10,7 +10,6 @@ import {
   createSeries,
   updateSeries,
 } from '@/app/admin/(protected)/series/actions';
-import { DeleteSeriesButton } from '@/app/admin/(protected)/series/_components/delete-series-button';
 import type { CreateSeriesInput } from '@/lib/content/series/schema';
 
 type LocaleContent = CreateSeriesInput['en'];
@@ -23,12 +22,9 @@ type SeriesFormProps = {
     en: LocaleContent;
     es: LocaleContent;
   };
-  // Read-only context shown in edit mode: the projects currently
-  // belonging to this series, so you can see what you'd be affecting.
-  projects?: { slug: string; title: string; partNumber: number | null }[];
 };
 
-export function SeriesForm({ initialData, projects }: SeriesFormProps) {
+export function SeriesForm({ initialData }: SeriesFormProps) {
   const isEditMode = Boolean(initialData);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -112,37 +108,6 @@ export function SeriesForm({ initialData, projects }: SeriesFormProps) {
         </Tabs>
       </section>
 
-      {isEditMode && projects && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-medium">Projects in this series</h2>
-          {projects.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No projects assigned yet — add this series to a project from the
-              project&apos;s Basic info step.
-            </p>
-          ) : (
-            <ul className="space-y-1 text-sm">
-              {projects
-                .slice()
-                .sort((a, b) => (a.partNumber ?? 0) - (b.partNumber ?? 0))
-                .map((p) => (
-                  <li key={p.slug} className="flex items-center gap-2">
-                    <span className="text-muted-foreground">
-                      {p.partNumber ? `Part ${p.partNumber}` : '—'}
-                    </span>
-                    <a
-                      href={`/admin/projects/${p.slug}`}
-                      className="underline underline-offset-2"
-                    >
-                      {p.title}
-                    </a>
-                  </li>
-                ))}
-            </ul>
-          )}
-        </section>
-      )}
-
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div className="flex items-center gap-3">
@@ -155,13 +120,6 @@ export function SeriesForm({ initialData, projects }: SeriesFormProps) {
               ? 'Save changes'
               : 'Create series'}
         </Button>
-        {isEditMode && (
-          <DeleteSeriesButton
-            seriesId={initialData!.id}
-            seriesTitle={en.title || slug}
-            variant="full"
-          />
-        )}
       </div>
     </div>
   );
