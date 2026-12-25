@@ -12,6 +12,7 @@ import {
   toSeries,
   toSeriesDetail,
   toSeriesFormData,
+  toAdminSeriesDetail,
 } from './mappers';
 
 const SERIES_LIST_COLUMNS = `
@@ -161,10 +162,15 @@ const ADMIN_SERIES_LIST_COLUMNS = `
   projects ( id, status, part_number, updated_at )
 ` as const;
 
-const SERIES_EDIT_COLUMNS = `
+const ADMIN_SERIES_DETAIL_COLUMNS = `
   id, slug, tags,
   series_i18n ( locale, title, description ),
-  projects ( slug, part_number, project_i18n ( locale, title ) )
+  projects ( id, slug, status, part_number, project_i18n ( locale, title ) )
+` as const;
+
+const SERIES_EDIT_COLUMNS = `
+  id, slug, tags,
+  series_i18n ( locale, title, description )
 ` as const;
 
 // Visible series for the admin list with their visible parts, the ones
@@ -188,9 +194,28 @@ export async function listSeriesForAdmin(supabase: TypedSupabaseClient) {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-// A visible series shaped for the edit form, with its visible parts in
-// reading order, or null if it doesn't exist. Hidden parts belong in the
-// future trash view (phase 6.5), not in the main edit screen.
+// A visible series with its visible parts in reading order, or null if it
+// doesn't exist. Unlike the public page, a series without parts is
+// returned too: that's where its first part is added.
+export async function getSeriesForAdmin(
+  supabase: TypedSupabaseClient,
+  slug: string,
+) {
+  const { data, error } = await supabase
+    .from('series')
+    .select(ADMIN_SERIES_DETAIL_COLUMNS)
+    .eq('slug', slug)
+    .is('deleted_at', null)
+    .is('projects.deleted_at', null)
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
+    .maybeSingle();
+
+  if (error) throwQueryError(`Failed to load series "${slug}"`, error);
+
+  return data ? toAdminSeriesDetail(data) : null;
+}
+
+// A visible series shaped for the edit form, or null if it doesn't exist.
 export async function getSeriesForEdit(
   supabase: TypedSupabaseClient,
   slug: string,
@@ -200,8 +225,6 @@ export async function getSeriesForEdit(
     .select(SERIES_EDIT_COLUMNS)
     .eq('slug', slug)
     .is('deleted_at', null)
-    .is('projects.deleted_at', null)
-    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
     .maybeSingle();
 
   if (error) throwQueryError(`Failed to load series "${slug}"`, error);
