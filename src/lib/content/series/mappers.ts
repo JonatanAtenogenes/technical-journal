@@ -7,6 +7,7 @@ import type {
   SeriesProjectEntry,
 } from '@/lib/types/project';
 import { pickTranslation } from '@/lib/content/i18n';
+import { nextPartNumber } from '@/lib/content/projects/admin-list';
 
 type SeriesBaseRow = Pick<TableRow<'series'>, 'slug' | 'tags'>;
 
@@ -85,9 +86,15 @@ export function toPartNavigation(
 
 // ---- Admin ----
 
-export type AdminSeriesListRow = Pick<TableRow<'series'>, 'id' | 'slug'> & {
+export type AdminSeriesListRow = Pick<
+  TableRow<'series'>,
+  'id' | 'slug' | 'updated_at'
+> & {
   series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
-  projects: Pick<TableRow<'projects'>, 'id'>[];
+  projects: Pick<
+    TableRow<'projects'>,
+    'id' | 'status' | 'part_number' | 'updated_at'
+  >[];
 };
 
 export function toAdminSeriesListItem(row: AdminSeriesListRow) {
@@ -95,10 +102,19 @@ export function toAdminSeriesListItem(row: AdminSeriesListRow) {
     id: row.id,
     slug: row.slug,
     title: row.series_i18n[0]?.title ?? row.slug,
-    // Only visible parts arrive: the query filters the embed.
-    partCount: row.projects.length,
+    // Only visible parts arrive, in reading order: the query does both.
+    parts: row.projects.map((part) => ({ id: part.id, status: part.status })),
+    nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
+    // Last change to the series or any of its parts. ISO dates from the
+    // same source compare correctly as text.
+    updatedAt: row.projects.reduce(
+      (latest, part) => (part.updated_at > latest ? part.updated_at : latest),
+      row.updated_at,
+    ),
   };
 }
+
+export type AdminSeriesListItem = ReturnType<typeof toAdminSeriesListItem>;
 
 type SeriesEditTranslationRow = Pick<
   TableRow<'series_i18n'>,

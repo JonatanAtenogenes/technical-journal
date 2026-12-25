@@ -179,15 +179,20 @@ const NEXT_PART_SHORTCUTS = 3;
 
 // Number for the next part of a series: one more than its highest part.
 // A gap left by a missing number is not reused.
+export function nextPartNumber(partNumbers: (number | null)[]): number {
+  return Math.max(0, ...partNumbers.map((number) => number ?? 0)) + 1;
+}
+
+// Same, from the full list of entries.
 export function getNextPartNumber(
   entries: AdminProjectListItem[],
   seriesSlug: string,
 ): number {
-  const numbers = entries
-    .filter((entry) => entry.series?.slug === seriesSlug)
-    .map((entry) => entry.partNumber ?? 0);
-
-  return Math.max(0, ...numbers) + 1;
+  return nextPartNumber(
+    entries
+      .filter((entry) => entry.series?.slug === seriesSlug)
+      .map((entry) => entry.partNumber),
+  );
 }
 
 // The series worked on most recently, each with its next part. Expects

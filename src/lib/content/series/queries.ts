@@ -156,9 +156,9 @@ export async function getSeriesSlugs(
 // ---- Admin reads (session client) ----
 
 const ADMIN_SERIES_LIST_COLUMNS = `
-  id, slug,
+  id, slug, updated_at,
   series_i18n!inner ( title ),
-  projects ( id )
+  projects ( id, status, part_number, updated_at )
 ` as const;
 
 const SERIES_EDIT_COLUMNS = `
@@ -167,7 +167,8 @@ const SERIES_EDIT_COLUMNS = `
   projects ( slug, part_number, project_i18n ( locale, title ) )
 ` as const;
 
-// Visible series for the admin list, with their count of visible parts.
+// Visible series for the admin list with their visible parts, the ones
+// worked on most recently first.
 export async function listSeriesForAdmin(supabase: TypedSupabaseClient) {
   const { data, error } = await supabase
     .from('series')
@@ -176,11 +177,15 @@ export async function listSeriesForAdmin(supabase: TypedSupabaseClient) {
     .eq('series_i18n.locale', 'en')
     // Hidden parts don't count: before, the list counted them too.
     .is('projects.deleted_at', null)
-    .order('slug');
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true });
 
   if (error) throwQueryError('Failed to load series', error);
 
-  return data.map(toAdminSeriesListItem);
+  // Sorted here because the date comes from the parts, not from a column
+  // of the series.
+  return data
+    .map(toAdminSeriesListItem)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 // A visible series shaped for the edit form, with its visible parts in

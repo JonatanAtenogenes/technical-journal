@@ -8,7 +8,8 @@ const STATUS_STYLES: Record<ProjectStatus, string> = {
   archived: 'bg-muted text-muted-foreground',
 };
 
-const DOT_STYLES: Record<ProjectStatus, string> = {
+// Solid color of each status: the dot here and the segments of PartsBar.
+export const STATUS_COLORS: Record<ProjectStatus, string> = {
   completed: 'bg-status-completed-dot',
   'in-progress': 'bg-status-progress-dot',
   paused: 'bg-muted-foreground',
@@ -21,7 +22,7 @@ export function StatusDot({ status }: { status: ProjectStatus }) {
   return (
     <span
       aria-hidden="true"
-      className={cn('size-1.5 shrink-0 rounded-full', DOT_STYLES[status])}
+      className={cn('size-1.5 shrink-0 rounded-full', STATUS_COLORS[status])}
     />
   );
 }
