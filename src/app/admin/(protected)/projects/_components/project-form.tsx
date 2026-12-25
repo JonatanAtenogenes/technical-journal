@@ -48,9 +48,9 @@ type LinkEntry = { url: string; icon: LinkIcon };
 
 type ProjectFormProps = {
   seriesOptions: { id: string; label: string }[];
-  // Create mode only: series and part already chosen, when the form is
-  // opened from a "next part" shortcut. Both can still be changed.
-  defaults?: { seriesId: string; partNumber: number };
+  // Create mode only: values the form starts with. Series and part come
+  // set when it's opened from a "next part" shortcut. All can be changed.
+  defaults?: { startYear: number; seriesId?: string; partNumber?: number };
   // When provided, the form runs in edit mode: fields are pre-filled,
   // submit calls updateProject instead of createProject, and a delete
   // button is shown. Absent (create mode) means an empty form.
@@ -115,7 +115,7 @@ export function ProjectForm({
     'completed' | 'in-progress' | 'paused' | 'archived'
   >(initialData?.meta.status ?? 'in-progress');
   const [startYear, setStartYear] = useState(
-    initialData?.meta.start_year?.toString() ?? '',
+    (initialData?.meta.start_year ?? defaults?.startYear)?.toString() ?? '',
   );
   const [endYear, setEndYear] = useState(
     initialData?.meta.end_year?.toString() ?? '',
