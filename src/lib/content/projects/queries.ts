@@ -9,6 +9,7 @@ import {
   toProject,
   toProjectFormData,
 } from './mappers';
+import { createEntryChecker } from './checks';
 
 // Selects live next to the functions that use them. `as const` keeps the
 // literal type, which is what lets supabase-js infer the row shape.
@@ -102,7 +103,7 @@ export async function getProjectSlugs(
 // ---- Admin reads (session client) ----
 
 const ADMIN_PROJECT_LIST_COLUMNS = `
-  id, slug, status, updated_at, part_number,
+  id, slug, status, updated_at, part_number, cover_image_id,
   series:series_id ( slug, series_i18n ( locale, title ) ),
   project_i18n!inner ( title )
 ` as const;
@@ -113,20 +114,57 @@ const PROJECT_EDIT_COLUMNS = `
   project_i18n ( locale, title, description, category, part_tags, mdx_content )
 ` as const;
 
+// Loads what the entry checks need and returns the function that runs
+// them. The filters run in the database, so a list doesn't download every
+// body: only the ones that use images travel.
+export async function loadEntryChecker(supabase: TypedSupabaseClient) {
+  const [written, withImages, images] = await Promise.all([
+    supabase
+      .from('project_i18n')
+      .select('project_id, locale')
+      .neq('mdx_content', ''),
+    supabase
+      .from('project_i18n')
+      .select('project_id, mdx_content')
+      .like('mdx_content', '%<ProjectImage%'),
+    supabase
+      .from('images')
+      .select('project_id, slot_key')
+      .eq('kind', 'content'),
+  ]);
+
+  const error = written.error ?? withImages.error ?? images.error;
+  if (error) throwQueryError('Failed to load entry checks', error);
+
+  return createEntryChecker({
+    written: written.data ?? [],
+    withImages: withImages.data ?? [],
+    images: images.data ?? [],
+  });
+}
+
 // Visible projects for the admin list, last edited first.
 export async function listProjectsForAdmin(supabase: TypedSupabaseClient) {
-  const { data, error } = await supabase
-    .from('projects')
-    .select(ADMIN_PROJECT_LIST_COLUMNS)
-    .is('deleted_at', null)
-    // With !inner, this keeps only projects that have an English row,
-    // and embeds just that row.
-    .eq('project_i18n.locale', 'en')
-    .order('updated_at', { ascending: false });
+  const [{ data, error }, getEntryChecks] = await Promise.all([
+    supabase
+      .from('projects')
+      .select(ADMIN_PROJECT_LIST_COLUMNS)
+      .is('deleted_at', null)
+      // With !inner, this keeps only projects that have an English row,
+      // and embeds just that row.
+      .eq('project_i18n.locale', 'en')
+      .order('updated_at', { ascending: false }),
+    loadEntryChecker(supabase),
+  ]);
 
   if (error) throwQueryError('Failed to load projects', error);
 
-  return data.map(toAdminProjectListItem);
+  return data.map((row) =>
+    toAdminProjectListItem(
+      row,
+      getEntryChecks({ id: row.id, hasCover: row.cover_image_id !== null }),
+    ),
+  );
 }
 
 // { id, label } pairs for project pickers, newest first.
