@@ -8,7 +8,7 @@ export function CheckBadges({ checks }: { checks: string[] }) {
       {checks.map((check) => (
         <li
           key={check}
-          className="rounded-md bg-status-progress px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-status-progress-foreground"
+          className="rounded-full bg-status-progress px-2 py-0.5 text-xs font-medium whitespace-nowrap text-status-progress-foreground"
         >
           {check}
         </li>

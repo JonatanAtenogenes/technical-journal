@@ -26,7 +26,7 @@ function summarizeParts(parts: AdminSeriesListItem['parts']): string {
 }
 
 export function SeriesCard({ series }: { series: AdminSeriesListItem }) {
-  const { parts } = series;
+  const { parts, attentionCount } = series;
 
   return (
     <li className="relative flex flex-col gap-2.5 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50">
@@ -55,18 +55,27 @@ export function SeriesCard({ series }: { series: AdminSeriesListItem }) {
         <span className="text-right">{summarizeParts(parts)}</span>
       </div>
 
-      {/* relative: keeps the button above the stretched link */}
-      <Button
-        variant="outline"
-        size="sm"
-        className="relative mt-auto self-end text-status-completed-foreground"
-        nativeButton={false}
-        render={<Link href={`/admin/projects/new?series=${series.slug}`} />}
-        aria-label={`Add part ${series.nextPart} to ${series.title}`}
-      >
-        <PlusIcon data-icon="inline-start" />
-        Part {series.nextPart}
-      </Button>
+      <div className="mt-auto flex items-center justify-between gap-3">
+        {attentionCount > 0 && (
+          <span className="rounded-full bg-status-progress px-2 py-0.5 text-xs font-medium text-status-progress-foreground">
+            {attentionCount === 1
+              ? '1 part needs attention'
+              : `${attentionCount} parts need attention`}
+          </span>
+        )}
+        {/* relative: keeps the button above the stretched link */}
+        <Button
+          variant="outline"
+          size="sm"
+          className="relative ml-auto text-status-completed-foreground"
+          nativeButton={false}
+          render={<Link href={`/admin/projects/new?series=${series.slug}`} />}
+          aria-label={`Add part ${series.nextPart} to ${series.title}`}
+        >
+          <PlusIcon data-icon="inline-start" />
+          Part {series.nextPart}
+        </Button>
+      </div>
     </li>
   );
 }

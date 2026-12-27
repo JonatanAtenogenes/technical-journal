@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import { ArrowRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { getNextPartShortcuts } from '@/lib/content/projects/admin-list';
+import {
+  getNextPartShortcuts,
+  needsAttention,
+} from '@/lib/content/projects/admin-list';
 import { listProjectsForAdmin } from '@/lib/content/projects/queries';
 import { createClient } from '@/lib/supabase/server';
 import { AddEntry } from './projects/_components/add-entry';
 import { ProjectList } from './projects/_components/project-list';
+import { AttentionNotice } from '@/app/admin/(protected)/projects/_components/attention-notice';
 
 const RECENT_COUNT = 5;
 
@@ -25,6 +29,7 @@ export default async function AdminHomePage() {
       </div>
 
       <AddEntry shortcuts={getNextPartShortcuts(projects)} />
+      <AttentionNotice count={projects.filter(needsAttention).length} />
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

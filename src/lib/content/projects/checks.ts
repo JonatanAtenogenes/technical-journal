@@ -16,6 +16,9 @@ function groupByProject<T extends { project_id: string | null }>(rows: T[]) {
   return Map.groupBy(rows, (row) => row.project_id);
 }
 
+// The function createEntryChecker returns.
+export type EntryChecker = ReturnType<typeof createEntryChecker>;
+
 // Returns a function that lists what an entry is missing, ready to show.
 // An empty list means there is nothing to fix.
 export function createEntryChecker(data: CheckData) {
