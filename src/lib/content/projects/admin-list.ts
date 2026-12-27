@@ -1,4 +1,4 @@
-import { PROJECT_STATUSES, type ProjectStatus } from './constants';
+import { PROJECT_STATUSES } from './constants';
 import type { AdminProjectListItem } from './mappers';
 
 // Filtering, sorting and paging for the admin's "All entries" page. Pure
@@ -18,9 +18,13 @@ export type AdminListSort = keyof typeof SORT_LABELS;
 // kebab-case, so the underscore keeps it from matching a real one.
 export const STANDALONE = '_standalone';
 
+// The chips: every status, plus the entries with something to fix.
+export const LIST_FILTERS = [...PROJECT_STATUSES, 'attention'] as const;
+export type AdminListFilter = (typeof LIST_FILTERS)[number];
+
 export type AdminListParams = {
   q: string;
-  status: ProjectStatus | null;
+  status: AdminListFilter | null;
   series: string | null;
   sort: AdminListSort;
   page: number;
@@ -42,7 +46,7 @@ export function parseAdminListParams(raw: RawParams): AdminListParams {
 
   return {
     q: read('q').trim(),
-    status: PROJECT_STATUSES.find((s) => s === status) ?? null,
+    status: LIST_FILTERS.find((filter) => filter === status) ?? null,
     series: read('series') || null,
     sort: Object.hasOwn(SORT_LABELS, sort)
       ? (sort as AdminListSort)
@@ -112,6 +116,19 @@ function sortEntries(
   }
 }
 
+export function needsAttention(entry: AdminProjectListItem): boolean {
+  return entry.checks.length > 0;
+}
+
+function matchesFilter(
+  entry: AdminProjectListItem,
+  filter: AdminListFilter,
+): boolean {
+  return filter === 'attention'
+    ? needsAttention(entry)
+    : entry.status === filter;
+}
+
 export function getAdminListPage(
   entries: AdminProjectListItem[],
   params: AdminListParams,
@@ -130,17 +147,18 @@ export function getAdminListPage(
     return normalize(entry.title).includes(query) || entry.slug.includes(query);
   });
 
-  // Counted before the status filter: each chip says how many entries
+  // Counted before the chip filter: each chip says how many entries
   // you would see by choosing it, with the current search and series.
   const counts = Object.fromEntries(
-    PROJECT_STATUSES.map((status) => [
-      status,
-      matches.filter((entry) => entry.status === status).length,
+    LIST_FILTERS.map((filter) => [
+      filter,
+      matches.filter((entry) => matchesFilter(entry, filter)).length,
     ]),
-  ) as Record<ProjectStatus, number>;
+  ) as Record<AdminListFilter, number>;
 
-  const filtered = params.status
-    ? matches.filter((entry) => entry.status === params.status)
+  const { status } = params;
+  const filtered = status
+    ? matches.filter((entry) => matchesFilter(entry, status))
     : matches;
 
   // Hiding the only entry of the last page leaves the URL pointing to a

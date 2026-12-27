@@ -14,6 +14,7 @@ import { formatAdminDate } from '@/lib/format-admin-date';
 import { PartChip } from './part-chip';
 import { ProjectRowActions } from './project-row-actions';
 import { cn } from '@/lib/utils';
+import { CheckBadges } from './check-badges';
 
 // Entries as cards on mobile and as a table from md up. It only renders
 // what it receives; filtering and sorting belong to each page.
@@ -56,6 +57,7 @@ export function ProjectList({
                   {formatAdminDate(project.updatedAt)}
                 </span>
               </div>
+              <CheckBadges checks={project.checks} />
             </div>
             <ProjectRowActions project={project} variant="menu" />
           </li>
@@ -66,13 +68,15 @@ export function ProjectList({
           scroll container around the <table>. */}
       <div className="hidden overflow-hidden rounded-lg border bg-card md:block">
         {/* table-fixed: the widths come from <colgroup>, so columns don't
-            move between pages and long titles are cut. The date waits for
-            lg: on a tablet it would leave no room for the title. */}
+            move between pages and long titles are cut. Checks and date wait
+            for lg: on a tablet they would leave no room for the title, so
+            the checks go under it. */}
         <Table className="table-fixed">
           <colgroup>
             <col />
-            <col className="w-[28%]" />
+            <col className="w-[24%] lg:w-[18%]" />
             <col className="w-36" />
+            <col className="hidden w-48 lg:table-column" />
             <col className="hidden w-28 lg:table-column" />
             <col className="w-40" />
           </colgroup>
@@ -86,6 +90,7 @@ export function ProjectList({
               <TableHead>Title</TableHead>
               <TableHead>Series</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead className="hidden lg:table-cell">Checks</TableHead>
               <TableHead className="hidden lg:table-cell">Updated</TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
@@ -95,14 +100,19 @@ export function ProjectList({
           <TableBody>
             {projects.map((project) => (
               <TableRow key={project.id}>
-                <TableCell className="truncate font-medium">
+                <TableCell className="font-medium">
                   <Link
                     href={`/admin/projects/${project.slug}`}
                     title={project.title}
-                    className="hover:underline"
+                    className="block truncate hover:underline"
                   >
                     {project.title}
                   </Link>
+                  {project.checks.length > 0 && (
+                    <div className="mt-1.5 lg:hidden">
+                      <CheckBadges checks={project.checks} />
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="overflow-hidden">
                   <PartChip
@@ -115,6 +125,9 @@ export function ProjectList({
                     status={project.status}
                     label={PROJECT_STATUS_LABELS[project.status]}
                   />
+                </TableCell>
+                <TableCell className="hidden lg:table-cell">
+                  <CheckBadges checks={project.checks} />
                 </TableCell>
                 <TableCell className="hidden text-muted-foreground lg:table-cell">
                   {formatAdminDate(project.updatedAt)}

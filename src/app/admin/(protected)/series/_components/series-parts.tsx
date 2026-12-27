@@ -5,6 +5,7 @@ import StatusBadge from '@/components/shared/status-badge';
 import { Button } from '@/components/ui/button';
 import { PROJECT_STATUS_LABELS } from '@/lib/content/projects/constants';
 import type { AdminSeriesDetail } from '@/lib/content/series/mappers';
+import { CheckBadges } from '@/app/admin/(protected)/projects/_components/check-badges';
 
 type SeriesPartsProps = {
   seriesSlug: string;
@@ -81,6 +82,11 @@ export function SeriesParts({ seriesSlug, parts, nextPart }: SeriesPartsProps) {
                   label={PROJECT_STATUS_LABELS[part.status]}
                 />
               </span>
+              {/* Keeps its width on desktop even when empty, so the
+                  statuses line up. On mobile an empty one takes no space. */}
+              <div className="empty:hidden md:w-44 md:empty:block">
+                <CheckBadges checks={part.checks} />
+              </div>
             </div>
 
             <div className="md:hidden">

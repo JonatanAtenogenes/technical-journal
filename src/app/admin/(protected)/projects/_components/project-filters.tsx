@@ -17,8 +17,8 @@ import {
   STANDALONE,
   type AdminListParams,
   type AdminListSort,
+  AdminListFilter,
 } from '@/lib/content/projects/admin-list';
-import type { ProjectStatus } from '@/lib/content/projects/constants';
 import { StatusChips } from './status-chips';
 
 const SEARCH_DELAY_MS = 300;
@@ -35,7 +35,7 @@ type ProjectFiltersProps = {
   params: AdminListParams;
   seriesOptions: { value: string; label: string }[];
   allCount: number;
-  counts: Record<ProjectStatus, number>;
+  counts: Record<AdminListFilter, number>;
 };
 
 // The URL is the source of truth: these controls only change it, and the

@@ -41,7 +41,7 @@ export function toProject(
 
 export type AdminProjectListRow = Pick<
   TableRow<'projects'>,
-  'id' | 'slug' | 'status' | 'updated_at' | 'part_number'
+  'id' | 'slug' | 'status' | 'updated_at' | 'part_number' | 'cover_image_id'
 > & {
   series:
     | (Pick<TableRow<'series'>, 'slug'> & {
@@ -51,7 +51,10 @@ export type AdminProjectListRow = Pick<
   project_i18n: Pick<TableRow<'project_i18n'>, 'title'>[];
 };
 
-export function toAdminProjectListItem(row: AdminProjectListRow) {
+export function toAdminProjectListItem(
+  row: AdminProjectListRow,
+  checks: string[],
+) {
   return {
     id: row.id,
     slug: row.slug,
@@ -67,6 +70,8 @@ export function toAdminProjectListItem(row: AdminProjectListRow) {
     // The admin always shows the English title; the query only returns
     // projects that have one, the slug is just a safety net.
     title: row.project_i18n[0]?.title ?? row.slug,
+    // What it's missing ("No cover"). Empty when there's nothing to fix.
+    checks,
   };
 }
 

@@ -8,6 +8,7 @@ import type {
 } from '@/lib/types/project';
 import { pickTranslation } from '@/lib/content/i18n';
 import { nextPartNumber } from '@/lib/content/projects/admin-list';
+import type { EntryChecker } from '@/lib/content/projects/checks';
 
 type SeriesBaseRow = Pick<TableRow<'series'>, 'slug' | 'tags'>;
 
@@ -93,17 +94,35 @@ export type AdminSeriesListRow = Pick<
   series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
   projects: Pick<
     TableRow<'projects'>,
-    'id' | 'status' | 'part_number' | 'updated_at'
+    'id' | 'status' | 'part_number' | 'updated_at' | 'cover_image_id'
   >[];
 };
 
-export function toAdminSeriesListItem(row: AdminSeriesListRow) {
+// Same rule for the parts in the list and in the series page.
+function getPartChecks(
+  part: Pick<TableRow<'projects'>, 'id' | 'cover_image_id'>,
+  getEntryChecks: EntryChecker,
+) {
+  return getEntryChecks({
+    id: part.id,
+    hasCover: part.cover_image_id !== null,
+  });
+}
+
+export function toAdminSeriesListItem(
+  row: AdminSeriesListRow,
+  getEntryChecks: EntryChecker,
+) {
   return {
     id: row.id,
     slug: row.slug,
     title: row.series_i18n[0]?.title ?? row.slug,
     // Only visible parts arrive, in reading order: the query does both.
     parts: row.projects.map((part) => ({ id: part.id, status: part.status })),
+    // Parts with something to fix.
+    attentionCount: row.projects.filter(
+      (part) => getPartChecks(part, getEntryChecks).length > 0,
+    ).length,
     nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
     // Last change to the series or any of its parts. ISO dates from the
     // same source compare correctly as text.
@@ -145,14 +164,17 @@ export function toSeriesFormData(row: SeriesEditRow) {
 export type AdminSeriesDetailRow = SeriesEditRow & {
   projects: (Pick<
     TableRow<'projects'>,
-    'id' | 'slug' | 'status' | 'part_number'
+    'id' | 'slug' | 'status' | 'part_number' | 'cover_image_id'
   > & {
     project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
   })[];
 };
 
 // The series page of the admin, in English like the rest of it.
-export function toAdminSeriesDetail(row: AdminSeriesDetailRow) {
+export function toAdminSeriesDetail(
+  row: AdminSeriesDetailRow,
+  getEntryChecks: EntryChecker,
+) {
   const i18n = pickTranslation(row.series_i18n, 'en');
 
   return {
@@ -167,6 +189,7 @@ export function toAdminSeriesDetail(row: AdminSeriesDetailRow) {
       status: part.status,
       partNumber: part.part_number,
       title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
+      checks: getPartChecks(part, getEntryChecks),
     })),
     nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
   };

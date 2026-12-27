@@ -5,7 +5,10 @@ import type { PartNavigation, Series, SeriesDetail } from '@/lib/types/project';
 import { throwQueryError } from '@/lib/content/errors';
 import { pickTranslation } from '@/lib/content/i18n';
 import { toProject } from '@/lib/content/projects/mappers';
-import { PROJECT_CARD_COLUMNS } from '@/lib/content/projects/queries';
+import {
+  loadEntryChecker,
+  PROJECT_CARD_COLUMNS,
+} from '@/lib/content/projects/queries';
 import {
   toAdminSeriesListItem,
   toPartNavigation,
@@ -159,13 +162,16 @@ export async function getSeriesSlugs(
 const ADMIN_SERIES_LIST_COLUMNS = `
   id, slug, updated_at,
   series_i18n!inner ( title ),
-  projects ( id, status, part_number, updated_at )
+  projects ( id, status, part_number, updated_at, cover_image_id )
 ` as const;
 
 const ADMIN_SERIES_DETAIL_COLUMNS = `
   id, slug, tags,
   series_i18n ( locale, title, description ),
-  projects ( id, slug, status, part_number, project_i18n ( locale, title ) )
+  projects (
+    id, slug, status, part_number, cover_image_id,
+    project_i18n ( locale, title )
+  )
 ` as const;
 
 const SERIES_EDIT_COLUMNS = `
@@ -176,21 +182,24 @@ const SERIES_EDIT_COLUMNS = `
 // Visible series for the admin list with their visible parts, the ones
 // worked on most recently first.
 export async function listSeriesForAdmin(supabase: TypedSupabaseClient) {
-  const { data, error } = await supabase
-    .from('series')
-    .select(ADMIN_SERIES_LIST_COLUMNS)
-    .is('deleted_at', null)
-    .eq('series_i18n.locale', 'en')
-    // Hidden parts don't count: before, the list counted them too.
-    .is('projects.deleted_at', null)
-    .order('part_number', { referencedTable: 'projects', nullsFirst: true });
+  const [{ data, error }, getEntryChecks] = await Promise.all([
+    supabase
+      .from('series')
+      .select(ADMIN_SERIES_LIST_COLUMNS)
+      .is('deleted_at', null)
+      .eq('series_i18n.locale', 'en')
+      // Hidden parts don't count: before, the list counted them too.
+      .is('projects.deleted_at', null)
+      .order('part_number', { referencedTable: 'projects', nullsFirst: true }),
+    loadEntryChecker(supabase),
+  ]);
 
   if (error) throwQueryError('Failed to load series', error);
 
   // Sorted here because the date comes from the parts, not from a column
   // of the series.
   return data
-    .map(toAdminSeriesListItem)
+    .map((row) => toAdminSeriesListItem(row, getEntryChecks))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -201,18 +210,21 @@ export async function getSeriesForAdmin(
   supabase: TypedSupabaseClient,
   slug: string,
 ) {
-  const { data, error } = await supabase
-    .from('series')
-    .select(ADMIN_SERIES_DETAIL_COLUMNS)
-    .eq('slug', slug)
-    .is('deleted_at', null)
-    .is('projects.deleted_at', null)
-    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
-    .maybeSingle();
+  const [{ data, error }, getEntryChecks] = await Promise.all([
+    supabase
+      .from('series')
+      .select(ADMIN_SERIES_DETAIL_COLUMNS)
+      .eq('slug', slug)
+      .is('deleted_at', null)
+      .is('projects.deleted_at', null)
+      .order('part_number', { referencedTable: 'projects', nullsFirst: true })
+      .maybeSingle(),
+    loadEntryChecker(supabase),
+  ]);
 
   if (error) throwQueryError(`Failed to load series "${slug}"`, error);
 
-  return data ? toAdminSeriesDetail(data) : null;
+  return data ? toAdminSeriesDetail(data, getEntryChecks) : null;
 }
 
 // A visible series shaped for the edit form, or null if it doesn't exist.
