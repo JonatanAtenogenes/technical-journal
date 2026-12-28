@@ -160,13 +160,13 @@ export async function getSeriesSlugs(
 // ---- Admin reads (session client) ----
 
 const ADMIN_SERIES_LIST_COLUMNS = `
-  id, slug, updated_at,
+  id, slug, updated_at, cover_image_id,
   series_i18n!inner ( title ),
   projects ( id, status, part_number, updated_at, cover_image_id )
 ` as const;
 
 const ADMIN_SERIES_DETAIL_COLUMNS = `
-  id, slug, tags,
+  id, slug, tags, cover_image_id,
   series_i18n ( locale, title, description ),
   projects (
     id, slug, status, part_number, cover_image_id,

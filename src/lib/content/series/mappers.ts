@@ -8,7 +8,7 @@ import type {
 } from '@/lib/types/project';
 import { pickTranslation } from '@/lib/content/i18n';
 import { nextPartNumber } from '@/lib/content/projects/admin-list';
-import type { EntryChecker } from '@/lib/content/projects/checks';
+import { hasAnyCover, type EntryChecker } from '@/lib/content/projects/checks';
 
 type SeriesBaseRow = Pick<TableRow<'series'>, 'slug' | 'tags'>;
 
@@ -89,7 +89,7 @@ export function toPartNavigation(
 
 export type AdminSeriesListRow = Pick<
   TableRow<'series'>,
-  'id' | 'slug' | 'updated_at'
+  'id' | 'slug' | 'updated_at' | 'cover_image_id'
 > & {
   series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
   projects: Pick<
@@ -101,11 +101,12 @@ export type AdminSeriesListRow = Pick<
 // Same rule for the parts in the list and in the series page.
 function getPartChecks(
   part: Pick<TableRow<'projects'>, 'id' | 'cover_image_id'>,
+  series: Pick<TableRow<'series'>, 'cover_image_id'>,
   getEntryChecks: EntryChecker,
 ) {
   return getEntryChecks({
     id: part.id,
-    hasCover: part.cover_image_id !== null,
+    hasCover: hasAnyCover(part, series),
   });
 }
 
@@ -121,7 +122,7 @@ export function toAdminSeriesListItem(
     parts: row.projects.map((part) => ({ id: part.id, status: part.status })),
     // Parts with something to fix.
     attentionCount: row.projects.filter(
-      (part) => getPartChecks(part, getEntryChecks).length > 0,
+      (part) => getPartChecks(part, row, getEntryChecks).length > 0,
     ).length,
     nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
     // Last change to the series or any of its parts. ISO dates from the
@@ -162,6 +163,7 @@ export function toSeriesFormData(row: SeriesEditRow) {
 }
 
 export type AdminSeriesDetailRow = SeriesEditRow & {
+  cover_image_id: string | null;
   projects: (Pick<
     TableRow<'projects'>,
     'id' | 'slug' | 'status' | 'part_number' | 'cover_image_id'
@@ -189,7 +191,7 @@ export function toAdminSeriesDetail(
       status: part.status,
       partNumber: part.part_number,
       title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
-      checks: getPartChecks(part, getEntryChecks),
+      checks: getPartChecks(part, row, getEntryChecks),
     })),
     nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
   };

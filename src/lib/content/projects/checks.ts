@@ -12,6 +12,14 @@ export type CheckData = {
 
 export type CheckableProject = { id: string; hasCover: boolean };
 
+type CoverOwner = { cover_image_id: string | null };
+
+// Its own cover or the one of its series, the same rule toProject follows
+// to show it. series is null for a standalone project.
+export function hasAnyCover(project: CoverOwner, series: CoverOwner | null) {
+  return project.cover_image_id !== null || Boolean(series?.cover_image_id);
+}
+
 function groupByProject<T extends { project_id: string | null }>(rows: T[]) {
   return Map.groupBy(rows, (row) => row.project_id);
 }

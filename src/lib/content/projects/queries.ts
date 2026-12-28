@@ -9,20 +9,25 @@ import {
   toProject,
   toProjectFormData,
 } from './mappers';
-import { createEntryChecker } from './checks';
+import { createEntryChecker, hasAnyCover } from './checks';
 
 // Selects live next to the functions that use them. `as const` keeps the
 // literal type, which is what lets supabase-js infer the row shape.
 // Also embedded by the series queries for the parts of a series.
+//
+// series_cover has its own name because the tag index embeds the series
+// too, with other columns.
 export const PROJECT_CARD_COLUMNS = `
   slug, status, start_year, end_year, tags, links,
   cover:cover_image_id ( storage_path ),
+  series_cover:series_id ( cover:cover_image_id ( storage_path ) ),
   project_i18n ( locale, title, description, category, part_tags )
 ` as const;
 
 const PROJECT_DETAIL_COLUMNS = `
   id, slug, status, start_year, end_year, tags, links, series_id, part_number,
   cover:cover_image_id ( storage_path ),
+  series_cover:series_id ( cover:cover_image_id ( storage_path ) ),
   project_i18n ( locale, title, description, category, part_tags, mdx_content )
 ` as const;
 
@@ -104,7 +109,7 @@ export async function getProjectSlugs(
 
 const ADMIN_PROJECT_LIST_COLUMNS = `
   id, slug, status, updated_at, part_number, cover_image_id,
-  series:series_id ( slug, series_i18n ( locale, title ) ),
+  series:series_id ( slug, cover_image_id, series_i18n ( locale, title ) ),
   project_i18n!inner ( title )
 ` as const;
 
@@ -162,7 +167,7 @@ export async function listProjectsForAdmin(supabase: TypedSupabaseClient) {
   return data.map((row) =>
     toAdminProjectListItem(
       row,
-      getEntryChecks({ id: row.id, hasCover: row.cover_image_id !== null }),
+      getEntryChecks({ id: row.id, hasCover: hasAnyCover(row, row.series) }),
     ),
   );
 }
