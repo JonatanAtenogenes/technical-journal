@@ -1,17 +1,19 @@
 'use client';
 
 import { useState, useTransition, type ReactNode } from 'react';
-import Link from 'next/link';
+import { unstable_rethrow, useRouter } from 'next/navigation';
 import {
   createProject,
   updateProject,
 } from '@/app/admin/(protected)/projects/actions';
 import { Button } from '@/components/ui/button';
+import { projectDraftKey } from '@/lib/constants/storage-keys';
 import type { CreateProjectInput } from '@/lib/content/projects/schema';
 import { BasicInfoStep, type SeriesOption } from './basic-info-step';
 import { BodyStep } from './body-step';
 import type { CoverImage } from './cover-image-uploader';
 import { DetailsStep } from './details-step';
+import { DiscardChangesDialog } from './discard-changes-dialog';
 import { FormFooter } from './form-footer';
 import { FormPageHeader } from './form-page-header';
 import { FormSteps } from './form-steps';
@@ -28,6 +30,7 @@ import {
   type SeriesCategory,
   type StepError,
 } from './form-values';
+import { useFormDraft } from './use-form-draft';
 
 type ProjectFormProps = {
   seriesOptions: SeriesOption[];
@@ -65,23 +68,44 @@ export function ProjectForm({
   initialData,
   uploadedSlots,
 }: ProjectFormProps) {
+  const router = useRouter();
   const isEditMode = Boolean(initialData);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
   // Shared by the steps: going from details to body keeps the language.
   const [locale, setLocale] = useState<FormLocale>('en');
-  const [values, setValues] = useState<FormValues>(() =>
-    initialData
-      ? toEditValues(initialData)
-      : toNewValues({ startYear: currentYear, ...defaults }),
+  const [isDiscardOpen, setIsDiscardOpen] = useState(false);
+
+  const saved = initialData
+    ? toEditValues(initialData)
+    : toNewValues({ startYear: currentYear, ...defaults });
+  const { values, setValues, isDirty, isRestored, clearDraft, keepDraft } =
+    useFormDraft(
+      projectDraftKey(initialData?.id ?? `new:${defaults?.seriesId ?? ''}`),
+      saved,
+    );
+
+  // Saving an edit stays on this page and brings the project again from the
+  // server: from there on, the form shows those values. Other refreshes,
+  // like uploading a cover, must not touch what's being written.
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
+    'idle',
   );
+  const [lastData, setLastData] = useState(initialData);
+  if (initialData !== lastData) {
+    setLastData(initialData);
+    if (saveState === 'saving') {
+      setSaveState('saved');
+      setValues(saved);
+    }
+  }
 
   const isLastStep = step === STEPS.length - 1;
   const series = seriesOptions.find((s) => s.id === values.meta.seriesId);
 
   function change(patch: Partial<FormValues>) {
-    setValues((prev) => ({ ...prev, ...patch }));
+    setValues((prev) => ({ ...(prev ?? values), ...patch }));
     // The message was about what just changed, or will show up again.
     setError(null);
   }
@@ -140,15 +164,36 @@ export function ProjectForm({
     }
 
     setError(null);
+    setSaveState('saving');
+    // Before the request, because success can leave the page. If it fails,
+    // the draft goes back.
+    clearDraft();
     startTransition(async () => {
-      const input = toProjectInput(values);
-      const result = initialData
-        ? await updateProject(initialData.id, input)
-        : await createProject(input);
-      // Both actions redirect on success, so reaching this line means
-      // an error was returned instead of NEXT_REDIRECT being thrown.
-      if (result && !result.success) setError(result.error);
+      try {
+        const input = toProjectInput(values);
+        const result = initialData
+          ? await updateProject(initialData.id, initialData.meta.slug, input)
+          : await createProject(input);
+        if (result && !result.success) handleSaveError(result.error);
+      } catch (caught) {
+        // A redirect (new project, new slug) also arrives as an error of
+        // Next.js: it has to go on its way.
+        unstable_rethrow(caught);
+        console.error(caught);
+        handleSaveError('Could not save. Your changes are still here.');
+      }
     });
+  }
+
+  function handleSaveError(message: string) {
+    keepDraft();
+    setSaveState('idle');
+    setError(message);
+  }
+
+  function leave() {
+    clearDraft();
+    router.push(back.href);
   }
 
   return (
@@ -170,47 +215,68 @@ export function ProjectForm({
         onSelect={goTo}
       />
 
-      {step === 0 && (
-        <BasicInfoStep
-          value={values.meta}
-          onChange={changeMeta}
-          seriesOptions={seriesOptions}
-          knownTags={knownTags}
-          currentYear={currentYear}
-          projectId={initialData?.id}
-          initialCover={initialData?.cover ?? null}
-        />
+      {isRestored && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-status-progress px-3.5 py-2 text-sm text-status-progress-foreground">
+          <p>Your unsaved changes are back.</p>
+          <Button variant="ghost" size="sm" onClick={() => setValues(saved)}>
+            Discard
+          </Button>
+        </div>
       )}
 
-      {step === 1 && (
-        <DetailsStep
-          values={values}
-          onChange={changeContent}
-          locale={locale}
-          onLocaleChange={setLocale}
-          seriesCategory={series?.category}
-        />
-      )}
+      {/* inert: nothing can be typed while saving, or it would be lost. */}
+      <div inert={isPending}>
+        {step === 0 && (
+          <BasicInfoStep
+            value={values.meta}
+            onChange={changeMeta}
+            seriesOptions={seriesOptions}
+            knownTags={knownTags}
+            currentYear={currentYear}
+            projectId={initialData?.id}
+            initialCover={initialData?.cover ?? null}
+          />
+        )}
 
-      {step === 2 && (
-        <BodyStep
-          values={values}
-          onChange={changeContent}
-          locale={locale}
-          onLocaleChange={setLocale}
-          projectId={initialData?.id}
-          uploadedSlots={uploadedSlots}
-        />
-      )}
+        {step === 1 && (
+          <DetailsStep
+            values={values}
+            onChange={changeContent}
+            locale={locale}
+            onLocaleChange={setLocale}
+            seriesCategory={series?.category}
+          />
+        )}
+
+        {step === 2 && (
+          <BodyStep
+            values={values}
+            onChange={changeContent}
+            locale={locale}
+            onLocaleChange={setLocale}
+            projectId={initialData?.id}
+            uploadedSlots={uploadedSlots}
+          />
+        )}
+      </div>
 
       <FormFooter
         error={error}
+        status={
+          isPending
+            ? null
+            : isDirty
+              ? 'Unsaved changes'
+              : saveState === 'saved'
+                ? 'Saved'
+                : null
+        }
         start={
           <>
             <Button
               variant="ghost"
-              nativeButton={false}
-              render={<Link href={back.href} />}
+              disabled={isPending}
+              onClick={() => (isDirty ? setIsDiscardOpen(true) : leave())}
             >
               Cancel
             </Button>
@@ -236,6 +302,12 @@ export function ProjectForm({
             </Button>
           )
         }
+      />
+
+      <DiscardChangesDialog
+        open={isDiscardOpen}
+        onOpenChange={setIsDiscardOpen}
+        onDiscard={leave}
       />
     </div>
   );

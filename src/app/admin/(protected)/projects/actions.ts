@@ -4,7 +4,7 @@ import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createProjectSchema } from '@/lib/content/projects/schema';
 import { hideProject, saveProject } from '@/lib/content/projects/commands';
-import { fail, fromZodError, type Result } from '@/lib/content/result';
+import { fail, fromZodError, ok, type Result } from '@/lib/content/result';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
@@ -25,8 +25,12 @@ export async function createProject(input: unknown): Promise<Result> {
   redirect(`/admin/projects/${parsed.data.meta.slug}`);
 }
 
+// Stays on the page, so saving halfway through the body keeps the step and
+// the language. Only a new slug leaves: the page's own address changed.
 export async function updateProject(
   projectId: string,
+  // Slug of the page the form is on.
+  currentSlug: string,
   input: unknown,
 ): Promise<Result> {
   const auth = await requireAdmin();
@@ -39,7 +43,11 @@ export async function updateProject(
   if (!saved.success) return saved;
 
   revalidatePublicSite();
-  redirect(`/admin/projects/${parsed.data.meta.slug}`);
+  const { slug } = parsed.data.meta;
+  if (slug !== currentSlug) redirect(`/admin/projects/${slug}`);
+
+  refresh();
+  return ok(undefined);
 }
 
 // The editor has to leave: its project no longer exists for the admin. A
