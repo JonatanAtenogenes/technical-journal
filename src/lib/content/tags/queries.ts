@@ -8,6 +8,8 @@ import { pickTranslation } from '@/lib/content/i18n';
 import { toProject } from '@/lib/content/projects/mappers';
 import { PROJECT_CARD_COLUMNS } from '@/lib/content/projects/queries';
 import { toTagSlug } from './slug';
+import type { TypedSupabaseClient } from '@/lib/supabase/types';
+import { TAG_TOPICS } from './standard';
 
 // A tag gets its own page (and its badges a link) from this many
 // readings. With one, the page would only list the case just read.
@@ -103,3 +105,18 @@ export const getLinkableTagSlugs = cache(async (locale: Locale) => {
       .map((page) => page.slug),
   );
 });
+
+// Suggestions for the tag field: every tag in use, plus the topics of the
+// standard that nobody has used yet. Unlike getTagIndex, two spellings of
+// a tag don't fail here: the form is where that gets fixed.
+export async function listKnownTags(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('tags')
+    .is('deleted_at', null);
+
+  if (error) throwQueryError('Failed to load tags', error);
+
+  const names = new Set([...data.flatMap((row) => row.tags), ...TAG_TOPICS]);
+  return [...names].sort((a, b) => a.localeCompare(b, 'en'));
+}

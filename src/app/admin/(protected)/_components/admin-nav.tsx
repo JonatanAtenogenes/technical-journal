@@ -61,10 +61,18 @@ export function AdminTopNav({ counts }: { counts: AdminCounts }) {
   );
 }
 
+// The create and edit pages of a project, whose footer takes the place of
+// the bottom bar on mobile.
+function isProjectForm(pathname: string): boolean {
+  return pathname.startsWith('/admin/projects/');
+}
+
 // Fixed bar at the bottom of the screen, within thumb reach. Hidden from
 // md up.
 export function AdminBottomNav() {
   const pathname = usePathname();
+
+  if (isProjectForm(pathname)) return null;
 
   return (
     <nav
