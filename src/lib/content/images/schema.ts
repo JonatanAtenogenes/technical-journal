@@ -14,16 +14,21 @@ const optionalText = z
   .optional()
   .transform((value) => value || undefined);
 
-const imageBaseSchema = z.object({
-  file: imageFileSchema,
-  projectId: z.uuid(),
+const imageTextsSchema = z.object({
   altEn: z.string().trim().min(1, 'English alt text is required.'),
   altEs: optionalText,
 });
 
-export const coverImageSchema = imageBaseSchema;
+// A cover belongs to a project or to a series, whose parts inherit it.
+export const coverImageSchema = imageTextsSchema.extend({
+  file: imageFileSchema,
+  owner: z.enum(['project', 'series']),
+  ownerId: z.uuid(),
+});
 
-export const contentImageSchema = imageBaseSchema.extend({
+export const contentImageSchema = imageTextsSchema.extend({
+  file: imageFileSchema,
+  projectId: z.uuid(),
   slotKey: z
     .string()
     .trim()
@@ -33,5 +38,11 @@ export const contentImageSchema = imageBaseSchema.extend({
     ),
 });
 
+// The texts of an image that is already uploaded.
+export const updateImageSchema = imageTextsSchema.extend({
+  imageId: z.uuid(),
+});
+
 export type CoverImageInput = z.infer<typeof coverImageSchema>;
 export type ContentImageInput = z.infer<typeof contentImageSchema>;
+export type UpdateImageInput = z.infer<typeof updateImageSchema>;

@@ -74,7 +74,8 @@ export function CoverImageUploader({
       try {
         const result = await uploadCoverImage({
           file: pendingFile,
-          projectId,
+          owner: 'project',
+          ownerId: projectId,
           altEn,
           altEs,
         });

@@ -152,15 +152,22 @@ function toFormTranslation(row: SeriesEditTranslationRow | undefined) {
   };
 }
 
+export type SeriesFormRow = SeriesEditRow & {
+  cover: Pick<TableRow<'images'>, 'id' | 'storage_path' | 'alt'> | null;
+};
+
 // Shapes a series row into the edit form's initialData.
-export function toSeriesFormData(row: SeriesEditRow) {
+export function toSeriesFormData(row: SeriesFormRow) {
   return {
     id: row.id,
     meta: { slug: row.slug, tags: row.tags },
     en: toFormTranslation(pickTranslation(row.series_i18n, 'en')),
     es: toFormTranslation(pickTranslation(row.series_i18n, 'es')),
+    cover: row.cover,
   };
 }
+
+export type SeriesFormData = ReturnType<typeof toSeriesFormData>;
 
 export type AdminSeriesDetailRow = SeriesEditRow & {
   cover_image_id: string | null;

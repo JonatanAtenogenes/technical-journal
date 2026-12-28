@@ -1,154 +1,255 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { unstable_rethrow, useRouter } from 'next/navigation';
+import { CheckIcon } from 'lucide-react';
+import { DiscardChangesDialog } from '@/app/admin/(protected)/projects/_components/discard-changes-dialog';
+import { FormFooter } from '@/app/admin/(protected)/projects/_components/form-footer';
+import { FormPageHeader } from '@/app/admin/(protected)/projects/_components/form-page-header';
+import { FormSteps } from '@/app/admin/(protected)/projects/_components/form-steps';
+import {
+  hasRequiredDetails,
+  type FormLocale,
+} from '@/app/admin/(protected)/projects/_components/form-values';
+import { useFormDraft } from '@/app/admin/(protected)/projects/_components/use-form-draft';
 import {
   createSeries,
   updateSeries,
 } from '@/app/admin/(protected)/series/actions';
+import { Button } from '@/components/ui/button';
+import { seriesDraftKey } from '@/lib/constants/storage-keys';
+import type { SeriesFormData } from '@/lib/content/series/mappers';
 import type { CreateSeriesInput } from '@/lib/content/series/schema';
-
-type LocaleContent = CreateSeriesInput['en'];
-const emptyLocaleContent: LocaleContent = { title: '', description: '' };
+import { SeriesDetailsStep } from './series-details-step';
+import { SeriesCoverStep } from './series-cover-step';
 
 type SeriesFormProps = {
-  initialData?: {
-    id: string;
-    meta: CreateSeriesInput['meta'];
-    en: LocaleContent;
-    es: LocaleContent;
-  };
+  title: string;
+  // The link above the title. Cancel and Done go to the same place.
+  back: { href: string; label: string };
+  knownTags: string[];
+  // When provided, the form runs in edit mode.
+  initialData?: SeriesFormData;
+  // Right after creating it: opens on the cover.
+  justCreated?: boolean;
 };
 
-export function SeriesForm({ initialData }: SeriesFormProps) {
+const STEPS = ['Details', 'Cover'] as const;
+const DETAILS = 0;
+const COVER = 1;
+
+const NEW_SERIES: CreateSeriesInput = {
+  meta: { slug: '', tags: [] },
+  en: { title: '', description: '' },
+  es: { title: '', description: '' },
+};
+
+export function SeriesForm({
+  title,
+  back,
+  knownTags,
+  initialData,
+  justCreated = false,
+}: SeriesFormProps) {
+  const router = useRouter();
   const isEditMode = Boolean(initialData);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [step, setStep] = useState(justCreated ? COVER : DETAILS);
+  const [locale, setLocale] = useState<FormLocale>('en');
+  const [isCoverDirty, setIsCoverDirty] = useState(false);
+  const [isDiscardOpen, setIsDiscardOpen] = useState(false);
 
-  const [slug, setSlug] = useState(initialData?.meta.slug ?? '');
-  const [tagsInput, setTagsInput] = useState(
-    initialData?.meta.tags.join(', ') ?? '',
-  );
-  const [en, setEn] = useState<LocaleContent>(
-    initialData?.en ?? emptyLocaleContent,
-  );
-  const [es, setEs] = useState<LocaleContent>(
-    initialData?.es ?? emptyLocaleContent,
-  );
+  // Only the details: the cover saves on its own.
+  const saved: CreateSeriesInput = initialData
+    ? { meta: initialData.meta, en: initialData.en, es: initialData.es }
+    : NEW_SERIES;
+  const { values, setValues, isDirty, isRestored, clearDraft, keepDraft } =
+    useFormDraft(seriesDraftKey(initialData?.id ?? 'new'), saved);
 
-  function submitForm() {
+  // Same as in the project form: once saved, the form shows what the
+  // server returned. Uploading a cover also refreshes the page, and must
+  // not touch what's being written.
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>(
+    'idle',
+  );
+  const [lastData, setLastData] = useState(initialData);
+  if (initialData !== lastData) {
+    setLastData(initialData);
+    if (saveState === 'saving') {
+      setSaveState('saved');
+      setValues(saved);
+    }
+  }
+
+  function change(patch: Partial<CreateSeriesInput>) {
+    setValues((prev) => ({ ...(prev ?? values), ...patch }));
     setError(null);
+  }
 
-    const input: CreateSeriesInput = {
-      meta: {
-        slug,
-        tags: tagsInput
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
-      },
-      en,
-      es,
-    };
+  function goTo(target: number) {
+    if (target === COVER && !isEditMode) {
+      setError('Save the series first: its cover needs it to exist.');
+      return;
+    }
+    setError(null);
+    setStep(target);
+  }
 
+  function showDetailsError(message: string, target?: FormLocale) {
+    setStep(DETAILS);
+    if (target) setLocale(target);
+    setError(message);
+  }
+
+  function save() {
+    if (!hasRequiredDetails(values.en)) {
+      showDetailsError('English title and description are required.', 'en');
+      return;
+    }
+    if (!hasRequiredDetails(values.es)) {
+      showDetailsError('Spanish title and description are required.', 'es');
+      return;
+    }
+    if (!values.meta.slug.trim()) {
+      showDetailsError('Slug is required.');
+      return;
+    }
+
+    setError(null);
+    setSaveState('saving');
+    // Before the request, because success can leave the page. If it fails,
+    // the draft goes back.
+    clearDraft();
     startTransition(async () => {
-      const result = isEditMode
-        ? await updateSeries(initialData!.id, input)
-        : await createSeries(input);
-      if (result && !result.success) {
-        setError(result.error);
+      try {
+        const result = initialData
+          ? await updateSeries(initialData.id, initialData.meta.slug, values)
+          : await createSeries(values);
+        if (result && !result.success) handleSaveError(result.error);
+      } catch (caught) {
+        // A redirect (new series, new slug) also arrives as an error of
+        // Next.js: it has to go on its way.
+        unstable_rethrow(caught);
+        console.error(caught);
+        handleSaveError('Could not save. Your changes are still here.');
       }
     });
   }
 
+  function handleSaveError(message: string) {
+    keepDraft();
+    setSaveState('idle');
+    setError(message);
+  }
+
+  function leave() {
+    clearDraft();
+    router.push(back.href);
+  }
+
+  function askToLeave() {
+    if (isDirty || isCoverDirty) setIsDiscardOpen(true);
+    else leave();
+  }
+
+  // On the cover there's nothing for Save to do, unless the details were
+  // left with changes.
+  const isDone = step === COVER && !isDirty;
+
   return (
-    <div className="min-w-0 max-w-3xl space-y-8">
-      <section className="space-y-4">
-        <h2 className="text-lg font-medium">Metadata</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="slug">Slug</Label>
-            <Input
-              id="slug"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value.toLowerCase())}
-              placeholder="home-server"
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="tags">Tags (comma-separated)</Label>
-            <Input
-              id="tags"
-              value={tagsInput}
-              onChange={(e) => setTagsInput(e.target.value)}
-              placeholder="self-hosted, rust, react"
-            />
-          </div>
+    // pb-20: room for the fixed footer.
+    <div className="space-y-6 pb-20">
+      <FormPageHeader title={title} back={back} />
+
+      <FormSteps
+        labels={STEPS}
+        current={step}
+        isEditMode={isEditMode}
+        onSelect={goTo}
+      />
+
+      {justCreated && step === COVER && !initialData?.cover && (
+        <p className="flex items-center gap-2 rounded-lg bg-status-completed px-3.5 py-2.5 text-sm text-status-completed-foreground">
+          <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
+          Series saved. Add a cover for its parts, or leave it for later.
+        </p>
+      )}
+
+      {isRestored && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-status-progress px-3.5 py-2 text-sm text-status-progress-foreground">
+          <p>Your unsaved changes are back.</p>
+          <Button variant="ghost" size="sm" onClick={() => setValues(saved)}>
+            Discard
+          </Button>
         </div>
-      </section>
+      )}
 
-      <section className="space-y-4">
-        <h2 className="text-lg font-medium">Content</h2>
-        <Tabs defaultValue="en">
-          <TabsList>
-            <TabsTrigger value="en">English</TabsTrigger>
-            <TabsTrigger value="es">Español</TabsTrigger>
-          </TabsList>
-          <TabsContent value="en">
-            <LocaleFields value={en} onChange={setEn} />
-          </TabsContent>
-          <TabsContent value="es">
-            <LocaleFields value={es} onChange={setEs} />
-          </TabsContent>
-        </Tabs>
-      </section>
+      {/* inert: nothing can be typed while saving, or it would be lost. */}
+      <div inert={isPending}>
+        {step === DETAILS && (
+          <SeriesDetailsStep
+            values={values}
+            onChange={change}
+            locale={locale}
+            onLocaleChange={setLocale}
+            knownTags={knownTags}
+          />
+        )}
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      <div className="flex items-center gap-3">
-        <Button type="button" disabled={isPending} onClick={submitForm}>
-          {isPending
-            ? isEditMode
-              ? 'Saving...'
-              : 'Creating...'
-            : isEditMode
-              ? 'Save changes'
-              : 'Create series'}
-        </Button>
+        {/* Hidden instead of unmounted: a file already chosen would be lost
+            when going back to the details. */}
+        {initialData && (
+          <div hidden={step !== COVER}>
+            <SeriesCoverStep
+              seriesId={initialData.id}
+              cover={initialData.cover}
+              onDirtyChange={setIsCoverDirty}
+            />
+          </div>
+        )}
       </div>
-    </div>
-  );
-}
 
-function LocaleFields({
-  value,
-  onChange,
-}: {
-  value: LocaleContent;
-  onChange: (v: LocaleContent) => void;
-}) {
-  return (
-    <div className="space-y-4 pt-4">
-      <div className="space-y-2">
-        <Label>Title</Label>
-        <Input
-          value={value.title}
-          onChange={(e) => onChange({ ...value, title: e.target.value })}
-        />
-      </div>
-      <div className="space-y-2">
-        <Label>Description</Label>
-        <Textarea
-          value={value.description}
-          onChange={(e) => onChange({ ...value, description: e.target.value })}
-          rows={4}
-        />
-      </div>
+      <FormFooter
+        error={error}
+        status={
+          isPending
+            ? null
+            : isDirty
+              ? 'Unsaved changes'
+              : isCoverDirty
+                ? 'Cover not saved yet'
+                : saveState === 'saved'
+                  ? 'Saved'
+                  : null
+        }
+        start={
+          !isDone && (
+            <Button variant="ghost" disabled={isPending} onClick={askToLeave}>
+              Cancel
+            </Button>
+          )
+        }
+        end={
+          isDone ? (
+            <Button onClick={askToLeave}>Done</Button>
+          ) : (
+            <Button disabled={isPending} onClick={save}>
+              {isPending
+                ? 'Saving...'
+                : isEditMode
+                  ? 'Save changes'
+                  : 'Save series'}
+            </Button>
+          )
+        }
+      />
+
+      <DiscardChangesDialog
+        open={isDiscardOpen}
+        onOpenChange={setIsDiscardOpen}
+        onDiscard={leave}
+      />
     </div>
   );
 }

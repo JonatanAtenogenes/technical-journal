@@ -9,3 +9,6 @@ export const TAB_LOCALE = 'tab-locale';
 // Unsaved changes of the project form in this tab, one draft per project.
 // New entries get one per series, so two of them don't mix.
 export const projectDraftKey = (id: string) => `project-draft:${id}`;
+
+// The same for the series form.
+export const seriesDraftKey = (id: string) => `series-draft:${id}`;

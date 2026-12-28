@@ -4,7 +4,11 @@ import type { LocalizedText } from '@/lib/content/database';
 import type { TypedSupabaseClient } from '@/lib/supabase/types';
 import { IMAGE_BUCKET } from '@/lib/supabase/storage';
 import { fail, fromDatabaseError, ok, type Result } from '@/lib/content/result';
-import type { ContentImageInput, CoverImageInput } from './schema';
+import type {
+  ContentImageInput,
+  CoverImageInput,
+  UpdateImageInput,
+} from './schema';
 
 const IMAGE_COLUMNS = 'id, storage_path, width, height, alt' as const;
 
@@ -14,14 +18,13 @@ function toLocalizedText(en: string, es?: string): LocalizedText {
   return es ? { en, es } : { en };
 }
 
-// Uploads the file under {folder}/{projectId}/ and reads its dimensions.
+// Uploads the file under {folder}/ and reads its dimensions.
 // Width and height only reserve layout space, so failing to read them
 // doesn't block the upload.
 async function storeFile(
   supabase: TypedSupabaseClient,
   file: File,
-  folder: 'covers' | 'content',
-  projectId: string,
+  folder: string,
 ): Promise<
   Result<{ storagePath: string; width: number | null; height: number | null }>
 > {
@@ -36,7 +39,7 @@ async function storeFile(
   } catch {}
 
   const safeName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '-');
-  const storagePath = `${folder}/${projectId}/${Date.now()}-${safeName}`;
+  const storagePath = `${folder}/${Date.now()}-${safeName}`;
 
   const { error } = await supabase.storage
     .from(IMAGE_BUCKET)
@@ -68,8 +71,7 @@ export async function createContentImage(
   const stored = await storeFile(
     supabase,
     input.file,
-    'content',
-    input.projectId,
+    `content/${input.projectId}`,
   );
   if (!stored.success) return stored;
 
@@ -98,7 +100,8 @@ export async function createContentImage(
 // Deletes the row first and the file second. If the file removal fails,
 // what's left is an orphaned file; the other order could leave a row
 // pointing to a missing file, which shows as a broken image.
-// Deleting a cover row clears projects.cover_image_id (ON DELETE SET NULL).
+// Deleting a cover row clears the cover_image_id that points to it (ON
+// DELETE SET NULL), in projects and in series.
 export async function deleteImageById(
   supabase: TypedSupabaseClient,
   id: string,
@@ -118,32 +121,56 @@ export async function deleteImageById(
   return ok(undefined);
 }
 
-// Uploads a new cover, links it to the project and then deletes the old
-// one. Storage can't join a database transaction, so the order makes every
-// failure leave at most an orphan, never a project without a valid cover.
-export async function replaceProjectCover(
+// Changes the texts of an image without uploading it again.
+export async function updateImageTexts(
+  supabase: TypedSupabaseClient,
+  input: UpdateImageInput,
+): Promise<Result> {
+  const { data, error } = await supabase
+    .from('images')
+    .update({ alt: toLocalizedText(input.altEn, input.altEs) })
+    .eq('id', input.imageId)
+    .select('id');
+
+  if (error) return fail(fromDatabaseError(error));
+  if (data.length === 0) {
+    return fail('This image no longer exists. Reload the page.');
+  }
+
+  return ok(undefined);
+}
+
+// Uploads a new cover, links it to its project or series and then deletes
+// the old one. Storage can't join a database transaction, so the order
+// makes every failure leave at most an orphan, never an entry without a
+// valid cover.
+export async function replaceCover(
   supabase: TypedSupabaseClient,
   input: CoverImageInput,
 ) {
-  const { data: project, error: projectError } = await supabase
-    .from('projects')
+  const table = input.owner === 'series' ? 'series' : 'projects';
+
+  const { data: owner, error: ownerError } = await supabase
+    .from(table)
     .select('cover_image_id')
-    .eq('id', input.projectId)
+    .eq('id', input.ownerId)
     .is('deleted_at', null)
     .maybeSingle();
 
-  if (projectError) return fail(fromDatabaseError(projectError));
-  if (!project) return fail('This project no longer exists or is hidden.');
+  if (ownerError) return fail(fromDatabaseError(ownerError));
+  if (!owner) return fail(`This ${input.owner} no longer exists or is hidden.`);
 
   const stored = await storeFile(
     supabase,
     input.file,
-    'covers',
-    input.projectId,
+    // Projects keep the folder their covers already have.
+    input.owner === 'series'
+      ? `covers/series/${input.ownerId}`
+      : `covers/${input.ownerId}`,
   );
   if (!stored.success) return stored;
 
-  // Covers have no project_id: the project points at them instead.
+  // Covers have no project_id: their owner points at them instead.
   const { data: image, error: insertError } = await supabase
     .from('images')
     .insert({
@@ -162,9 +189,9 @@ export async function replaceProjectCover(
   }
 
   const { error: linkError } = await supabase
-    .from('projects')
+    .from(table)
     .update({ cover_image_id: image.id })
-    .eq('id', input.projectId);
+    .eq('id', input.ownerId);
 
   if (linkError) {
     await deleteImageById(supabase, image.id);
@@ -172,8 +199,8 @@ export async function replaceProjectCover(
   }
 
   // The new cover is live; a failure here only leaves the old one orphaned.
-  if (project.cover_image_id) {
-    const removed = await deleteImageById(supabase, project.cover_image_id);
+  if (owner.cover_image_id) {
+    const removed = await deleteImageById(supabase, owner.cover_image_id);
     if (!removed.success) {
       console.error('Could not delete the previous cover', removed.error);
     }

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { FormValues } from './form-values';
 
 // Storage can be full or blocked by the browser. The form then works the
 // same, only without a draft.
@@ -20,13 +19,13 @@ function writeDraft(key: string, draft: string | null) {
   }
 }
 
-function parseDraft(draft: string | null): FormValues | null {
+// A draft counts only if it has every field of the form: one written by an
+// older version of the page could be missing some.
+function parseDraft<T extends object>(draft: string | null, saved: T) {
   if (!draft) return null;
   try {
-    const values = JSON.parse(draft) as Partial<FormValues>;
-    return values.meta && values.en && values.es
-      ? (values as FormValues)
-      : null;
+    const values = JSON.parse(draft) as T;
+    return Object.keys(saved).every((key) => key in values) ? values : null;
   } catch {
     return null;
   }
@@ -51,14 +50,16 @@ function createDraftReader(key: string) {
 //
 // What the form shows, in order: what was edited since the page opened,
 // the draft of a previous visit, or the saved values.
-export function useFormDraft(key: string, saved: FormValues) {
-  const [edited, setEdited] = useState<FormValues | null>(null);
+export function useFormDraft<T extends object>(key: string, saved: T) {
+  const [edited, setEdited] = useState<T | null>(null);
 
   // null on the server and while hydrating: the draft only exists in the
   // browser, and reading it earlier would not match the server's HTML.
   const [readPreviousDraft] = useState(() => createDraftReader(key));
   const stored = useSyncExternalStore(subscribe, readPreviousDraft, () => null);
-  const draft = useMemo(() => parseDraft(stored), [stored]);
+  // saved only lends its keys, which never change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const draft = useMemo(() => parseDraft(stored, saved), [stored]);
 
   const values = edited ?? draft ?? saved;
   const isDirty = JSON.stringify(values) !== JSON.stringify(saved);

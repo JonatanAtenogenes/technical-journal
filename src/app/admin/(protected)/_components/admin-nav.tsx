@@ -61,10 +61,14 @@ export function AdminTopNav({ counts }: { counts: AdminCounts }) {
   );
 }
 
-// The create and edit pages of a project, whose footer takes the place of
-// the bottom bar on mobile.
-function isProjectForm(pathname: string): boolean {
-  return pathname.startsWith('/admin/projects/');
+// The create and edit pages, whose footer takes the place of the bottom
+// bar on mobile.
+function isForm(pathname: string): boolean {
+  return (
+    pathname.startsWith('/admin/projects/') ||
+    pathname === '/admin/series/new' ||
+    /^\/admin\/series\/[^/]+\/edit$/.test(pathname)
+  );
 }
 
 // Fixed bar at the bottom of the screen, within thumb reach. Hidden from
@@ -72,7 +76,7 @@ function isProjectForm(pathname: string): boolean {
 export function AdminBottomNav() {
   const pathname = usePathname();
 
-  if (isProjectForm(pathname)) return null;
+  if (isForm(pathname)) return null;
 
   return (
     <nav

@@ -1,14 +1,16 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh } from 'next/cache';
 import {
   contentImageSchema,
   coverImageSchema,
+  updateImageSchema,
 } from '@/lib/content/images/schema';
 import {
   createContentImage,
   deleteImageById,
-  replaceProjectCover,
+  replaceCover,
+  updateImageTexts,
 } from '@/lib/content/images/commands';
 import { fail, fromZodError } from '@/lib/content/result';
 import { requireAdmin } from '@/lib/supabase/require-admin';
@@ -37,10 +39,26 @@ export async function uploadCoverImage(input: unknown) {
   const parsed = coverImageSchema.safeParse(input);
   if (!parsed.success) return fail(fromZodError(parsed.error));
 
-  const result = await replaceProjectCover(auth.supabase, parsed.data);
+  const result = await replaceCover(auth.supabase, parsed.data);
   if (result.success) {
     revalidatePublicSite();
-    revalidatePath('/admin/projects/[slug]', 'page');
+    // The form that uploaded it shows the new one.
+    refresh();
+  }
+  return result;
+}
+
+export async function updateImage(input: unknown) {
+  const auth = await requireAdmin();
+  if (!auth) return fail('Not authorized.');
+
+  const parsed = updateImageSchema.safeParse(input);
+  if (!parsed.success) return fail(fromZodError(parsed.error));
+
+  const result = await updateImageTexts(auth.supabase, parsed.data);
+  if (result.success) {
+    revalidatePublicSite();
+    refresh();
   }
   return result;
 }
@@ -54,7 +72,7 @@ export async function deleteImage(imageId: string) {
   const result = await deleteImageById(auth.supabase, imageId);
   if (result.success) {
     revalidatePublicSite();
-    revalidatePath('/admin/projects/[slug]', 'page');
+    refresh();
   }
   return result;
 }

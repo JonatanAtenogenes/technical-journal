@@ -176,6 +176,7 @@ const ADMIN_SERIES_DETAIL_COLUMNS = `
 
 const SERIES_EDIT_COLUMNS = `
   id, slug, tags,
+  cover:cover_image_id ( id, storage_path, alt ),
   series_i18n ( locale, title, description )
 ` as const;
 

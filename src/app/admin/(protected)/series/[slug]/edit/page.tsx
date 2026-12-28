@@ -1,34 +1,38 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeftIcon } from 'lucide-react';
 import { getSeriesForEdit } from '@/lib/content/series/queries';
+import { listKnownTags } from '@/lib/content/tags/queries';
 import { createClient } from '@/lib/supabase/server';
 import { SeriesForm } from '../../_components/series-form';
 
+// Creating a series lands here with ?created, to go on with its cover.
 export default async function EditSeriesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ created?: string | string[] }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, { created }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  const series = await getSeriesForEdit(supabase, slug);
+  const [series, knownTags] = await Promise.all([
+    getSeriesForEdit(supabase, slug),
+    listKnownTags(supabase),
+  ]);
 
   if (!series) notFound();
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link
-          href={`/admin/series/${series.meta.slug}`}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeftIcon className="size-4" />
-          {series.en.title || series.meta.slug}
-        </Link>
-        <h1 className="text-2xl font-semibold">Edit series</h1>
-      </div>
-      <SeriesForm initialData={series} />
+    <div className="mx-auto max-w-6xl">
+      <SeriesForm
+        title="Edit series"
+        back={{
+          href: `/admin/series/${series.meta.slug}`,
+          label: series.en.title || series.meta.slug,
+        }}
+        knownTags={knownTags}
+        initialData={series}
+        justCreated={created !== undefined}
+      />
     </div>
   );
 }
