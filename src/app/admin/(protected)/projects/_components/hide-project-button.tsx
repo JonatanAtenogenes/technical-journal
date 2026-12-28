@@ -93,8 +93,13 @@ export function HideProjectButton({
 
   return (
     <>
-      <Button type="button" variant="destructive" onClick={() => setOpen(true)}>
-        Hide project
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive"
+        onClick={() => setOpen(true)}
+      >
+        Hide…
       </Button>
       <HideProjectDialog
         projectId={projectId}

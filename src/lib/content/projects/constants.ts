@@ -24,3 +24,9 @@ export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
 // the DB stores links as plain jsonb.
 export const LINK_ICONS = ['github', 'globe', 'external-link'] as const;
 export type LinkIcon = (typeof LINK_ICONS)[number];
+// English names for the admin, the same the public site shows for each.
+export const LINK_ICON_LABELS: Record<LinkIcon, string> = {
+  github: 'GitHub',
+  globe: 'Live site',
+  'external-link': 'Link',
+};

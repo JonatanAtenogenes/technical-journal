@@ -27,7 +27,7 @@ import {
   IMAGE_MIME_TYPES,
 } from '@/lib/content/images/constants';
 
-type CoverImage = {
+export type CoverImage = {
   id: string;
   storage_path: string;
   width: number | null;

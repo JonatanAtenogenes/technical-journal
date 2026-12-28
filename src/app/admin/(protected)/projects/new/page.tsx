@@ -1,9 +1,14 @@
-import { ProjectForm } from '@/app/admin/(protected)/projects/_components/project-form';
 import { getNextPartNumber } from '@/lib/content/projects/admin-list';
-import { listProjectsForAdmin } from '@/lib/content/projects/queries';
+import {
+  listProjectsForAdmin,
+  listSeriesCategories,
+} from '@/lib/content/projects/queries';
 import { listSeriesOptions } from '@/lib/content/series/queries';
-import { createClient } from '@/lib/supabase/server';
+import { listKnownTags } from '@/lib/content/tags/queries';
 import { getCurrentYear } from '@/lib/format-admin-date';
+import { createClient } from '@/lib/supabase/server';
+import { getBackLink } from '../_components/form-page-header';
+import { ProjectForm } from '../_components/project-form';
 
 // /admin/projects/new?series=<slug> opens the form with that series and
 // its next part already set. The number is worked out here instead of
@@ -15,29 +20,39 @@ export default async function NewProjectPage({
 }) {
   const { series: seriesSlug } = await searchParams;
   const supabase = await createClient();
-  const [seriesOptions, projects] = await Promise.all([
+  const [allSeries, projects, categories, knownTags] = await Promise.all([
     listSeriesOptions(supabase),
-    seriesSlug ? listProjectsForAdmin(supabase) : [],
+    listProjectsForAdmin(supabase),
+    listSeriesCategories(supabase),
+    listKnownTags(supabase),
   ]);
+
+  // Every series carries its next part and its category: picking another
+  // one in the form sets them too.
+  const seriesOptions = allSeries.map((option) => ({
+    ...option,
+    nextPart: getNextPartNumber(projects, option.slug),
+    category: categories.get(option.id),
+  }));
 
   // An unknown series just opens the empty form.
   const series = seriesOptions.find((option) => option.slug === seriesSlug);
-  const nextPart = series && getNextPartNumber(projects, series.slug);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">
-        {series ? `New part ${nextPart} · ${series.label}` : 'New project'}
-      </h1>
+    <div className="mx-auto max-w-6xl">
       {/* key: the form reads its defaults only once, so another series
           needs a fresh form. */}
       <ProjectForm
         key={series?.id}
+        title="New project"
+        back={getBackLink(series)}
         seriesOptions={seriesOptions}
+        knownTags={knownTags}
+        currentYear={getCurrentYear()}
         defaults={{
-          startYear: getCurrentYear(),
           seriesId: series?.id,
-          partNumber: nextPart,
+          partNumber: series?.nextPart,
+          category: series?.category,
         }}
       />
     </div>
