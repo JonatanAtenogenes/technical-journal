@@ -184,6 +184,30 @@ export async function listProjectOptions(supabase: TypedSupabaseClient) {
   }));
 }
 
+// Category of the last part of each series, by series id: a new part
+// starts with it.
+export async function listSeriesCategories(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('series_id, project_i18n ( locale, category )')
+    .is('deleted_at', null)
+    .not('series_id', 'is', null)
+    .order('part_number', { ascending: true, nullsFirst: true });
+
+  if (error) throwQueryError('Failed to load series categories', error);
+
+  // In reading order, so the last part is the one that stays.
+  return new Map(
+    data.map((row) => [
+      row.series_id,
+      {
+        en: pickTranslation(row.project_i18n, 'en')?.category ?? '',
+        es: pickTranslation(row.project_i18n, 'es')?.category ?? '',
+      },
+    ]),
+  );
+}
+
 // A visible project shaped for the edit form, or null if it doesn't
 // exist. Unlike .single(), maybeSingle() keeps "not found" (null) apart
 // from a failed query (error), so only the first becomes a 404.

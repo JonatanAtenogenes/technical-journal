@@ -17,10 +17,16 @@ import { FormPageHeader } from './form-page-header';
 import { FormSteps } from './form-steps';
 import {
   getStepError,
+  replaceCategory,
   toEditValues,
   toNewValues,
   toProjectInput,
+  type FormLocale,
   type FormValues,
+  type LocaleContent,
+  type MetaValues,
+  type SeriesCategory,
+  type StepError,
 } from './form-values';
 
 type ProjectFormProps = {
@@ -33,11 +39,17 @@ type ProjectFormProps = {
   // Buttons next to the title.
   actions?: ReactNode;
   // Create mode only: set when the form is opened from a "next part"
-  // shortcut. Both can be changed.
-  defaults?: { seriesId?: string; partNumber?: number };
+  // shortcut. Everything can be changed.
+  defaults?: {
+    seriesId?: string;
+    partNumber?: number;
+    category?: SeriesCategory;
+  };
   // When provided, the form runs in edit mode: fields are pre-filled and
   // saving calls updateProject instead of createProject.
   initialData?: CreateProjectInput & { id: string; cover: CoverImage | null };
+  // Edit mode only: slots of the images the project already has.
+  uploadedSlots?: string[];
 };
 
 const STEPS = ['Basic info', 'Content details', 'Body'] as const;
@@ -51,11 +63,14 @@ export function ProjectForm({
   actions,
   defaults,
   initialData,
+  uploadedSlots,
 }: ProjectFormProps) {
   const isEditMode = Boolean(initialData);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState(0);
+  // Shared by the steps: going from details to body keeps the language.
+  const [locale, setLocale] = useState<FormLocale>('en');
   const [values, setValues] = useState<FormValues>(() =>
     initialData
       ? toEditValues(initialData)
@@ -63,7 +78,7 @@ export function ProjectForm({
   );
 
   const isLastStep = step === STEPS.length - 1;
-  const { meta, en, es } = values;
+  const series = seriesOptions.find((s) => s.id === values.meta.seriesId);
 
   function change(patch: Partial<FormValues>) {
     setValues((prev) => ({ ...prev, ...patch }));
@@ -71,8 +86,33 @@ export function ProjectForm({
     setError(null);
   }
 
-  function showStep(next: number, message: string | null = null) {
-    setError(message);
+  function changeContent(target: FormLocale, patch: Partial<LocaleContent>) {
+    change({ [target]: { ...values[target], ...patch } });
+  }
+
+  function changeMeta(patch: Partial<MetaValues>) {
+    const meta = { ...values.meta, ...patch };
+    if (isEditMode || meta.seriesId === values.meta.seriesId) {
+      change({ meta });
+      return;
+    }
+
+    // Another series while creating: its category comes with it.
+    const next = seriesOptions.find((s) => s.id === meta.seriesId);
+    const withCategory = (target: FormLocale) => ({
+      ...values[target],
+      category: replaceCategory(
+        values[target].category,
+        series?.category?.[target],
+        next?.category?.[target],
+      ),
+    });
+    change({ meta, en: withCategory('en'), es: withCategory('es') });
+  }
+
+  function showStep(next: number, problem?: StepError) {
+    setError(problem?.message ?? null);
+    if (problem?.locale) setLocale(problem.locale);
     if (next !== step) {
       setStep(next);
       window.scrollTo({ top: 0 });
@@ -117,8 +157,8 @@ export function ProjectForm({
       {/* Here and not in the page: the chip follows the fields. */}
       <FormPageHeader
         title={title}
-        series={seriesOptions.find((s) => s.id === meta.seriesId) ?? null}
-        partNumber={meta.partNumber}
+        series={series ?? null}
+        partNumber={values.meta.partNumber}
         back={back}
         actions={actions}
       />
@@ -132,8 +172,8 @@ export function ProjectForm({
 
       {step === 0 && (
         <BasicInfoStep
-          value={meta}
-          onChange={(patch) => change({ meta: { ...meta, ...patch } })}
+          value={values.meta}
+          onChange={changeMeta}
           seriesOptions={seriesOptions}
           knownTags={knownTags}
           currentYear={currentYear}
@@ -144,20 +184,22 @@ export function ProjectForm({
 
       {step === 1 && (
         <DetailsStep
-          en={en}
-          setEn={(en) => change({ en })}
-          es={es}
-          setEs={(es) => change({ es })}
+          values={values}
+          onChange={changeContent}
+          locale={locale}
+          onLocaleChange={setLocale}
+          seriesCategory={series?.category}
         />
       )}
 
       {step === 2 && (
         <BodyStep
-          en={en}
-          setEn={(en) => change({ en })}
-          es={es}
-          setEs={(es) => change({ es })}
+          values={values}
+          onChange={changeContent}
+          locale={locale}
+          onLocaleChange={setLocale}
           projectId={initialData?.id}
+          uploadedSlots={uploadedSlots}
         />
       )}
 

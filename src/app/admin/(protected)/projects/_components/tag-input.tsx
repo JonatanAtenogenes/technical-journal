@@ -12,19 +12,25 @@ type TagInputProps = {
   id: string;
   value: string[];
   onChange: (tags: string[]) => void;
-  // Tags already in use plus the topics of the standard.
-  knownTags: string[];
+  // Tags to suggest. Without them the field is just free text.
+  knownTags?: string[];
+  // Tags shown in amber: something about them needs a look.
+  isMarked: (tag: string) => boolean;
+  placeholder: string;
 };
 
 // Tags as chips, with suggestions while typing. Enter, a comma or leaving
-// the field adds what was typed. A tag nobody uses yet is allowed, but it
-// shows in amber: it may be a typo.
-export function TagInput({ id, value, onChange, knownTags }: TagInputProps) {
+// the field adds what was typed.
+export function TagInput({
+  id,
+  value,
+  onChange,
+  knownTags = [],
+  isMarked,
+  placeholder,
+}: TagInputProps) {
   const [query, setQuery] = useState('');
   const fieldRef = useRef<HTMLDivElement>(null);
-
-  const knownKeys = new Set(knownTags.map(toTagKey));
-  const isNew = (tag: string) => !knownKeys.has(toTagKey(tag));
 
   const suggestions = suggestTags(query, value, knownTags).slice(
     0,
@@ -33,7 +39,8 @@ export function TagInput({ id, value, onChange, knownTags }: TagInputProps) {
 
   // What was typed is the last option when it isn't a known tag.
   const key = toTagKey(query);
-  if (key && isNew(query) && !value.some((tag) => toTagKey(tag) === key)) {
+  const isKnown = (tag: string) => toTagKey(tag) === key;
+  if (key && knownTags.length > 0 && ![...knownTags, ...value].some(isKnown)) {
     suggestions.push(query.trim());
   }
 
@@ -74,7 +81,7 @@ export function TagInput({ id, value, onChange, knownTags }: TagInputProps) {
             key={tag}
             className={cn(
               'flex h-6 items-center gap-1 rounded-full border bg-background pr-1 pl-2.5 text-xs font-medium outline-none focus:ring-2 focus:ring-ring',
-              isNew(tag) &&
+              isMarked(tag) &&
                 'border-transparent bg-status-progress text-status-progress-foreground',
             )}
           >
@@ -89,7 +96,13 @@ export function TagInput({ id, value, onChange, knownTags }: TagInputProps) {
         ))}
         <Combobox.Input
           id={id}
-          placeholder={value.length === 0 ? 'Kotlin, Room, Testing' : 'Add tag'}
+          placeholder={value.length === 0 ? placeholder : 'Add tag'}
+          onKeyDown={(event) => {
+            // With nothing in the list to pick, Enter adds the text.
+            if (event.key === 'Enter' && suggestions.length === 0) {
+              add([query]);
+            }
+          }}
           onBlur={() => {
             if (query.trim()) add([query]);
           }}
@@ -103,7 +116,7 @@ export function TagInput({ id, value, onChange, knownTags }: TagInputProps) {
           sideOffset={6}
           className="z-50 outline-none"
         >
-          <Combobox.Popup className="max-h-(--available-height) w-(--anchor-width) overflow-y-auto rounded-2xl border bg-popover p-1.5 text-sm text-popover-foreground shadow-lg empty:hidden">
+          <Combobox.Popup className="max-h-(--available-height) w-(--anchor-width) overflow-y-auto rounded-2xl border bg-popover p-1.5 text-sm text-popover-foreground shadow-lg data-empty:hidden">
             <Combobox.List>
               {(tag: string) => (
                 <Combobox.Item
@@ -112,7 +125,7 @@ export function TagInput({ id, value, onChange, knownTags }: TagInputProps) {
                   className="flex min-h-9 cursor-default items-center justify-between gap-3 rounded-xl px-2.5 py-1.5 outline-none data-highlighted:bg-muted"
                 >
                   {tag}
-                  {isNew(tag) && (
+                  {isMarked(tag) && (
                     <span className="shrink-0 rounded-full bg-status-progress px-2 py-0.5 text-xs font-medium text-status-progress-foreground">
                       new tag
                     </span>

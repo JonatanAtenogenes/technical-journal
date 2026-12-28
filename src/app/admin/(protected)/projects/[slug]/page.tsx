@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getBackLink } from '../_components/form-page-header';
 import { HideProjectButton } from '../_components/hide-project-button';
 import { ProjectForm } from '../_components/project-form';
+import { getContentImages } from '@/lib/content/images/queries';
 
 export default async function EditProjectPage({
   params,
@@ -26,6 +27,7 @@ export default async function EditProjectPage({
 
   if (!project) notFound();
 
+  const images = await getContentImages(supabase, project.id);
   const title = project.en.title || project.meta.slug;
   const series = seriesOptions.find(
     (option) => option.id === project.meta.series_id,
@@ -60,6 +62,7 @@ export default async function EditProjectPage({
         knownTags={knownTags}
         currentYear={getCurrentYear()}
         initialData={project}
+        uploadedSlots={images.map((image) => image.slot_key)}
       />
     </div>
   );

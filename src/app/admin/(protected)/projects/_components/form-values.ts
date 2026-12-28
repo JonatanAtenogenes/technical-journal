@@ -3,8 +3,12 @@ import type { CreateProjectInput } from '@/lib/content/projects/schema';
 
 // What the project form holds while it's being filled in, and how it turns
 // into what gets saved. Pure functions, shared by the form and its steps.
+export type FormLocale = 'en' | 'es';
 
 export type LocaleContent = CreateProjectInput['en'];
+
+// A series uses one category for all its parts, translated.
+export type SeriesCategory = Record<FormLocale, string>;
 
 export type LinkEntry = { url: string; icon: LinkIcon };
 
@@ -39,6 +43,7 @@ export function toNewValues(defaults: {
   startYear: number;
   seriesId?: string;
   partNumber?: number;
+  category?: SeriesCategory;
 }): FormValues {
   return {
     meta: {
@@ -51,8 +56,8 @@ export function toNewValues(defaults: {
       tags: [],
       links: [],
     },
-    en: EMPTY_CONTENT,
-    es: EMPTY_CONTENT,
+    en: { ...EMPTY_CONTENT, category: defaults.category?.en ?? '' },
+    es: { ...EMPTY_CONTENT, category: defaults.category?.es ?? '' },
   };
 }
 
@@ -102,31 +107,47 @@ export function toProjectInput({
   };
 }
 
+// The category to use after choosing another series: the new series' one,
+// unless the author wrote something else.
+export function replaceCategory(
+  current: string | undefined,
+  previous: string | undefined,
+  next: string | undefined,
+): string {
+  if (current && current !== previous) return current;
+  return next ?? '';
+}
+
+export function hasRequiredDetails(content: LocaleContent): boolean {
+  return content.title.trim() !== '' && content.description.trim() !== '';
+}
+
+// locale: the language tab where the problem is.
+export type StepError = { message: string; locale?: FormLocale };
+
 // What stops a step from being done, or null. Only what's required: the
 // server checks every rule again when saving.
 export function getStepError(
   step: number,
   { meta, en, es }: FormValues,
-): string | null {
+): StepError | null {
   if (step === 0) {
-    if (!meta.slug.trim()) return 'Slug is required.';
-    if (!meta.startYear.trim()) return 'Start year is required.';
+    if (!meta.slug.trim()) return { message: 'Slug is required.' };
+    if (!meta.startYear.trim()) return { message: 'Start year is required.' };
   }
   if (step === 1) {
-    if (!en.title.trim() || !en.description.trim()) {
-      return 'English title and description are required.';
+    if (!hasRequiredDetails(en)) {
+      return {
+        message: 'English title and description are required.',
+        locale: 'en',
+      };
     }
-    if (!es.title.trim() || !es.description.trim()) {
-      return 'Spanish title and description are required.';
+    if (!hasRequiredDetails(es)) {
+      return {
+        message: 'Spanish title and description are required.',
+        locale: 'es',
+      };
     }
   }
   return null;
-}
-
-// Splits a comma-separated input into trimmed, non-empty tags.
-export function parseTags(raw: string): string[] {
-  return raw
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter(Boolean);
 }

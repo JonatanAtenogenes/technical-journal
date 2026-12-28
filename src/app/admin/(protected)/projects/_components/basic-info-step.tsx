@@ -18,9 +18,10 @@ import {
   type ProjectStatus,
 } from '@/lib/content/projects/constants';
 import { CoverImageUploader, type CoverImage } from './cover-image-uploader';
-import type { LinkEntry, MetaValues } from './form-values';
+import type { LinkEntry, MetaValues, SeriesCategory } from './form-values';
 import { StatusField } from './status-field';
 import { TagInput } from './tag-input';
+import { toTagKey } from '@/lib/content/tags/standard';
 
 // Select item value for "no series". The form state keeps '' for that
 // case; this sentinel only exists so the option can be picked in the UI.
@@ -37,8 +38,10 @@ const ICON_ITEMS = LINK_ICONS.map((icon) => ({
 export type SeriesOption = {
   id: string;
   label: string;
-  // Only while creating: the number a new part would take.
+  // Only while creating: the number a new part would take, and the
+  // category of the last one.
   nextPart?: number;
+  category?: SeriesCategory;
 };
 
 type BasicInfoStepProps = {
@@ -65,6 +68,10 @@ export function BasicInfoStep({
 }: BasicInfoStepProps) {
   // Whether the end year was put there by the status, not typed.
   const [endYearFilled, setEndYearFilled] = useState(false);
+
+  // A tag nobody uses yet is allowed, but marked: it may be a typo.
+  const knownKeys = new Set(knownTags.map(toTagKey));
+  const isNewTag = (tag: string) => !knownKeys.has(toTagKey(tag));
 
   function handleSeriesChange(id: string | null) {
     if (!id || id === NO_SERIES) {
@@ -146,14 +153,13 @@ export function BasicInfoStep({
             number next to the series. */}
         <div className="col-span-2 space-y-2 md:col-span-1 md:col-start-1">
           <Label htmlFor="slug">Slug</Label>
-          <div className="relative">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-base text-muted-foreground md:text-sm"
-            >
+          {/* The box is this div: next to the prefix, the input starts
+              where the prefix ends, whatever the font. */}
+          <div className="flex h-9 items-center rounded-3xl border border-transparent bg-input/50 pl-3 text-base transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 md:text-sm">
+            <span aria-hidden="true" className="text-muted-foreground">
               /projects/
             </span>
-            <Input
+            <input
               id="slug"
               value={value.slug}
               onChange={(e) => onChange({ slug: e.target.value })}
@@ -161,7 +167,7 @@ export function BasicInfoStep({
               autoCapitalize="none"
               autoComplete="off"
               spellCheck={false}
-              className="pl-21 md:pl-19"
+              className="h-full min-w-0 flex-1 rounded-r-3xl bg-transparent pr-3 pl-0.5 outline-none placeholder:text-muted-foreground"
             />
           </div>
         </div>
@@ -199,6 +205,8 @@ export function BasicInfoStep({
         <Label htmlFor="tags">Tags</Label>
         <TagInput
           id="tags"
+          isMarked={isNewTag}
+          placeholder="Kotlin, Room, Testing"
           value={value.tags}
           onChange={(tags) => onChange({ tags })}
           knownTags={knownTags}

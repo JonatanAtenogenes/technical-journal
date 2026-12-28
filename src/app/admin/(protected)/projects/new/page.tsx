@@ -1,5 +1,8 @@
 import { getNextPartNumber } from '@/lib/content/projects/admin-list';
-import { listProjectsForAdmin } from '@/lib/content/projects/queries';
+import {
+  listProjectsForAdmin,
+  listSeriesCategories,
+} from '@/lib/content/projects/queries';
 import { listSeriesOptions } from '@/lib/content/series/queries';
 import { listKnownTags } from '@/lib/content/tags/queries';
 import { getCurrentYear } from '@/lib/format-admin-date';
@@ -17,17 +20,19 @@ export default async function NewProjectPage({
 }) {
   const { series: seriesSlug } = await searchParams;
   const supabase = await createClient();
-  const [allSeries, projects, knownTags] = await Promise.all([
+  const [allSeries, projects, categories, knownTags] = await Promise.all([
     listSeriesOptions(supabase),
     listProjectsForAdmin(supabase),
+    listSeriesCategories(supabase),
     listKnownTags(supabase),
   ]);
 
-  // Every series carries its next part: picking another one in the form
-  // sets the right number too.
+  // Every series carries its next part and its category: picking another
+  // one in the form sets them too.
   const seriesOptions = allSeries.map((option) => ({
     ...option,
     nextPart: getNextPartNumber(projects, option.slug),
+    category: categories.get(option.id),
   }));
 
   // An unknown series just opens the empty form.
@@ -44,7 +49,11 @@ export default async function NewProjectPage({
         seriesOptions={seriesOptions}
         knownTags={knownTags}
         currentYear={getCurrentYear()}
-        defaults={{ seriesId: series?.id, partNumber: series?.nextPart }}
+        defaults={{
+          seriesId: series?.id,
+          partNumber: series?.nextPart,
+          category: series?.category,
+        }}
       />
     </div>
   );

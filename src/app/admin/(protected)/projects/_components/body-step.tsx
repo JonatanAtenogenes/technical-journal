@@ -1,9 +1,9 @@
 'use client';
 
 import {
-  useState,
+  useDeferredValue,
   useEffect,
-  useRef,
+  useState,
   useTransition,
   type ReactNode,
 } from 'react';
@@ -12,46 +12,92 @@ import CodeMirror, { EditorView } from '@uiw/react-codemirror';
 import { markdown } from '@codemirror/lang-markdown';
 import { githubLight, githubDark } from '@uiw/codemirror-theme-github';
 import { renderMdxPreview } from '@/app/admin/(protected)/projects/preview-actions';
-import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import type { LocaleContent } from './form-values';
+import { HeadingsNote, SlotsNote } from './body-notes';
+import type { FormLocale, FormValues, LocaleContent } from './form-values';
+import { LanguageTabs } from './language-tabs';
+
+const PREVIEW_DELAY_MS = 600;
+
+// Outside the component: a new array on every render would make CodeMirror
+// reconfigure itself on every key.
+// lineWrapping: without it, a single long line of MDX can push the whole
+// page into horizontal scroll (see the min-w-0 note in the admin layout).
+const EDITOR_EXTENSIONS = [markdown(), EditorView.lineWrapping];
+
+// Both panes share the height, and on desktop it follows the window.
+const PANE_HEIGHT = 'h-[60dvh] min-h-80 lg:h-[calc(100dvh-26rem)] lg:min-h-96';
 
 type BodyStepProps = {
-  en: LocaleContent;
-  setEn: (value: LocaleContent) => void;
-  es: LocaleContent;
-  setEs: (value: LocaleContent) => void;
-  // Undefined until the project is saved once.
+  values: Pick<FormValues, 'en' | 'es'>;
+  onChange: (locale: FormLocale, patch: Partial<LocaleContent>) => void;
+  locale: FormLocale;
+  onLocaleChange: (locale: FormLocale) => void;
+  // Both undefined until the project is saved once.
   projectId?: string;
+  uploadedSlots?: string[];
 };
 
 // Step 3: the MDX body, on its own so CodeMirror only mounts once the
-// earlier steps are filled in.
-export function BodyStep({ en, setEn, es, setEs, projectId }: BodyStepProps) {
+// earlier steps are filled in. Editor and preview side by side on desktop,
+// one at a time on mobile.
+export function BodyStep({
+  values,
+  onChange,
+  locale,
+  onLocaleChange,
+  projectId,
+  uploadedSlots,
+}: BodyStepProps) {
+  const [mobileView, setMobileView] = useState<'write' | 'preview'>('write');
+
+  // The notes parse the whole body: deferred, typing goes first.
+  const en = useDeferredValue(values.en.mdx_content);
+  const es = useDeferredValue(values.es.mdx_content);
+
   return (
-    <Tabs defaultValue="en">
-      <TabsList>
-        <TabsTrigger value="en">English</TabsTrigger>
-        <TabsTrigger value="es">Español</TabsTrigger>
-      </TabsList>
-      <TabsContent value="en">
-        <LocaleBodyField
-          value={en}
-          onChange={setEn}
+    <LanguageTabs
+      value={locale}
+      onChange={onLocaleChange}
+      complete={{ en: en.trim() !== '', es: es.trim() !== '' }}
+      aside={
+        <>
+          <Tabs
+            value={mobileView}
+            onValueChange={setMobileView}
+            className="lg:hidden"
+          >
+            <TabsList>
+              <TabsTrigger value="write" className="max-sm:px-2.5">
+                Write
+              </TabsTrigger>
+              <TabsTrigger value="preview" className="max-sm:px-2.5">
+                Preview
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <HeadingsNote en={en} es={es} className="hidden lg:block" />
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {/* key: each language has its own undo history and preview. */}
+        <BodyEditor
+          key={locale}
+          value={values[locale].mdx_content}
+          onChange={(mdx_content) => onChange(locale, { mdx_content })}
           projectId={projectId}
-          locale="en"
+          locale={locale}
+          mobileView={mobileView}
         />
-      </TabsContent>
-      <TabsContent value="es">
-        <LocaleBodyField
-          value={es}
-          onChange={setEs}
-          projectId={projectId}
-          locale="es"
+        <SlotsNote
+          source={locale === 'en' ? en : es}
+          uploadedSlots={uploadedSlots}
         />
-      </TabsContent>
-    </Tabs>
+        <HeadingsNote en={en} es={es} className="lg:hidden" />
+      </div>
+    </LanguageTabs>
   );
 }
 
@@ -59,136 +105,84 @@ export function BodyStep({ en, setEn, es, setEs, projectId }: BodyStepProps) {
 // (next-themes), and the preview is debounced and compiled server-side
 // through the exact same remark/rehype pipeline as the public site — see
 // preview-actions.ts for what's included and what's approximated.
-function LocaleBodyField({
+function BodyEditor({
   value,
   onChange,
   projectId,
   locale,
+  mobileView,
 }: {
-  value: LocaleContent;
-  onChange: (v: LocaleContent) => void;
-  // Undefined while creating a new project — <ProjectImage> tags will
-  // render as "missing" placeholders until the project is saved once.
+  value: string;
+  onChange: (value: string) => void;
   projectId?: string;
-  locale: 'en' | 'es';
+  locale: FormLocale;
+  mobileView: 'write' | 'preview';
 }) {
   const { resolvedTheme } = useTheme();
-  const editorTheme = resolvedTheme === 'dark' ? githubDark : githubLight;
-
-  const [previewContent, setPreviewContent] = useState<ReactNode>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{
+    content?: ReactNode;
+    error?: string;
+  }>({});
   const [isPreviewPending, startPreviewTransition] = useTransition();
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    debounceRef.current = setTimeout(() => {
+    // Debounced: avoids compiling the MDX on every keystroke.
+    const timeout = setTimeout(() => {
       startPreviewTransition(async () => {
-        const result = await renderMdxPreview(
-          value.mdx_content,
-          projectId,
-          locale,
-        );
-        if ('error' in result && result.error) {
-          setPreviewError(result.error);
-          setPreviewContent(null);
-        } else {
-          setPreviewError(null);
-          setPreviewContent(result.content ?? null);
-        }
+        setPreview(await renderMdxPreview(value, projectId, locale));
       });
-    }, 600); // debounce: avoid compiling MDX on every keystroke
+    }, PREVIEW_DELAY_MS);
 
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [value.mdx_content, projectId, locale]);
+    return () => clearTimeout(timeout);
+  }, [value, projectId, locale]);
 
-  const editor = (
-    <div className="h-[60dvh] min-h-80 max-h-150 w-full min-w-0 rounded-md border overflow-hidden">
-      <CodeMirror
-        value={value.mdx_content}
-        height="600px"
-        theme={editorTheme}
-        // Wrap long lines instead of letting them extend the editor's
-        // intrinsic width — without this, a single long line of MDX can
-        // push the whole page into horizontal scroll (see min-w-0 note
-        // in the admin layout for the other half of this fix).
-        extensions={[markdown(), EditorView.lineWrapping]}
-        onChange={(v) => onChange({ ...value, mdx_content: v })}
-      />
-    </div>
-  );
-
-  const preview = (
-    <PreviewPane
-      content={previewContent}
-      error={previewError}
-      className="h-125 overflow-y-auto rounded-md border p-4"
-    />
-  );
-
+  // Both panes stay mounted and mobile only hides one. React preloads the
+  // images of the preview as soon as it arrives from the server: if it
+  // weren't on the page, the browser would warn that they were never used.
   return (
-    <div className="space-y-2 pt-4">
-      <div className="flex items-center justify-between">
-        <Label>MDX content</Label>
-        {isPreviewPending && (
-          <span className="text-xs text-muted-foreground">
-            Updating preview…
-          </span>
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div
+        className={cn(
+          PANE_HEIGHT,
+          'min-w-0 overflow-hidden rounded-xl border',
+          mobileView !== 'write' && 'max-lg:hidden',
         )}
+      >
+        <CodeMirror
+          value={value}
+          height="100%"
+          className="h-full"
+          theme={resolvedTheme === 'dark' ? githubDark : githubLight}
+          extensions={EDITOR_EXTENSIONS}
+          onChange={onChange}
+        />
       </div>
 
-      {/* GitHub-style: Write/Preview tabs at every screen size, so each
-          view gets the full available width instead of splitting it. */}
-
-      <Tabs defaultValue="editor">
-        <TabsList>
-          <TabsTrigger value="editor">Editor</TabsTrigger>
-          <TabsTrigger value="preview">Preview</TabsTrigger>
-        </TabsList>
-        <TabsContent value="editor" className="pt-3">
-          {editor}
-        </TabsContent>
-        <TabsContent value="preview" className="pt-3">
-          {preview}
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
-}
-
-function PreviewPane({
-  content,
-  error,
-  className,
-}: {
-  content: ReactNode;
-  error: string | null;
-  className?: string;
-}) {
-  if (error) {
-    return (
-      <div className={cn('text-sm text-destructive', className)}>
-        Preview error: {error}
-      </div>
-    );
-  }
-
-  if (!content) {
-    return (
-      <div className={cn('text-sm text-muted-foreground', className)}>
-        Nothing to preview yet.
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={cn('prose prose-sm dark:prose-invert max-w-none', className)}
-    >
-      {content}
+      <section
+        aria-label="Preview"
+        className={cn(
+          PANE_HEIGHT,
+          'min-w-0 space-y-3 overflow-y-auto rounded-xl border p-5',
+          mobileView !== 'preview' && 'max-lg:hidden',
+        )}
+      >
+        <p className="text-xs font-medium text-muted-foreground">
+          {isPreviewPending ? 'Updating preview…' : 'Preview'}
+        </p>
+        {preview.error ? (
+          <p className="text-sm text-destructive">
+            Preview error: {preview.error}
+          </p>
+        ) : preview.content ? (
+          <div className="prose prose-sm max-w-none dark:prose-invert">
+            {preview.content}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Nothing to preview yet.
+          </p>
+        )}
+      </section>
     </div>
   );
 }
