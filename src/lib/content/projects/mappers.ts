@@ -3,6 +3,8 @@ import type { Project } from '@/lib/types/project';
 import { getImagePublicUrl } from '@/lib/supabase/storage';
 import { pickTranslation } from '@/lib/content/i18n';
 
+type CoverRow = Pick<TableRow<'images'>, 'storage_path'>;
+
 // Columns toProject reads. Any select that provides them (home list,
 // detail page, parts inside a series) can reuse the mapper; dropping one
 // from a select makes the call site fail to compile.
@@ -10,7 +12,9 @@ export type ProjectCardRow = Pick<
   TableRow<'projects'>,
   'slug' | 'status' | 'start_year' | 'end_year' | 'tags' | 'links'
 > & {
-  cover: Pick<TableRow<'images'>, 'storage_path'> | null;
+  cover: CoverRow | null;
+  // Only the cover of its series. null for a standalone project.
+  series_cover: { cover: CoverRow | null } | null;
 };
 
 export type ProjectTranslationRow = Pick<
@@ -22,9 +26,12 @@ export function toProject(
   row: ProjectCardRow,
   i18n: ProjectTranslationRow,
 ): Project {
+  // A part without its own cover uses the one of its series.
+  const cover = row.cover ?? row.series_cover?.cover;
+
   return {
     slug: row.slug,
-    cover: row.cover ? getImagePublicUrl(row.cover.storage_path) : '',
+    cover: cover ? getImagePublicUrl(cover.storage_path) : '',
     tags: row.tags,
     status: row.status,
     startYear: row.start_year,
@@ -44,7 +51,7 @@ export type AdminProjectListRow = Pick<
   'id' | 'slug' | 'status' | 'updated_at' | 'part_number' | 'cover_image_id'
 > & {
   series:
-    | (Pick<TableRow<'series'>, 'slug'> & {
+    | (Pick<TableRow<'series'>, 'slug' | 'cover_image_id'> & {
         series_i18n: Pick<TableRow<'series_i18n'>, 'locale' | 'title'>[];
       })
     | null;
@@ -94,10 +101,9 @@ export type ProjectEditRow = Pick<
   | 'tags'
   | 'links'
 > & {
-  cover: Pick<
-    TableRow<'images'>,
-    'id' | 'storage_path' | 'width' | 'height' | 'alt'
-  > | null;
+  cover: Pick<TableRow<'images'>, 'id' | 'storage_path' | 'alt'> | null;
+  series:
+    (Pick<TableRow<'series'>, 'slug'> & { cover: CoverRow | null }) | null;
   project_i18n: ProjectEditTranslationRow[];
 };
 
@@ -132,5 +138,9 @@ export function toProjectFormData(row: ProjectEditRow) {
     en: toFormTranslation(pickTranslation(row.project_i18n, 'en')),
     es: toFormTranslation(pickTranslation(row.project_i18n, 'es')),
     cover: row.cover,
+    // The saved series and the cover it lends. null for a standalone one.
+    series: row.series,
   };
 }
+
+export type ProjectFormData = ReturnType<typeof toProjectFormData>;

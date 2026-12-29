@@ -1,15 +1,17 @@
 'use server';
 
+import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createSeriesSchema } from '@/lib/content/series/schema';
 import { hideSeries, saveSeries } from '@/lib/content/series/commands';
-import { fail, fromZodError, type Result } from '@/lib/content/result';
+import { fail, fromZodError, ok, type Result } from '@/lib/content/result';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
 // Same shape as the project actions: check the session, validate the
-// unknown input, run the command, then revalidate and redirect.
+// unknown input, run the command, then revalidate.
 
+// Goes on to the cover, which needs the series to exist first.
 export async function createSeries(input: unknown): Promise<Result> {
   const auth = await requireAdmin();
   if (!auth) return fail('Not authorized.');
@@ -21,11 +23,15 @@ export async function createSeries(input: unknown): Promise<Result> {
   if (!saved.success) return saved;
 
   revalidatePublicSite();
-  redirect(`/admin/series/${parsed.data.meta.slug}`);
+  redirect(`/admin/series/${parsed.data.meta.slug}/edit?created`);
 }
 
+// Stays on the page, like updateProject. Only a new slug leaves: the
+// page's own address changed.
 export async function updateSeries(
   seriesId: string,
+  // Slug of the page the form is on.
+  currentSlug: string,
   input: unknown,
 ): Promise<Result> {
   const auth = await requireAdmin();
@@ -38,7 +44,11 @@ export async function updateSeries(
   if (!saved.success) return saved;
 
   revalidatePublicSite();
-  redirect(`/admin/series/${parsed.data.meta.slug}`);
+  const { slug } = parsed.data.meta;
+  if (slug !== currentSlug) redirect(`/admin/series/${slug}/edit`);
+
+  refresh();
+  return ok(undefined);
 }
 
 export async function softDeleteSeries(seriesId: string): Promise<Result> {

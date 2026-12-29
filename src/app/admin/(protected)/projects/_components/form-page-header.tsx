@@ -5,9 +5,10 @@ import { PartChip } from './part-chip';
 
 type FormPageHeaderProps = {
   title: string;
-  series: { label: string } | null;
+  // Projects only: null for a standalone one.
+  series?: { label: string } | null;
   // As typed in the form: '' when there's none.
-  partNumber: string;
+  partNumber?: string;
   back: { href: string; label: string };
   actions?: ReactNode;
 };
@@ -33,12 +34,14 @@ export function FormPageHeader({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-2xl font-semibold">{title}</h1>
-          <span className="text-sm text-muted-foreground">
-            <PartChip
-              series={series && { title: series.label }}
-              partNumber={partNumber ? Number(partNumber) : null}
-            />
-          </span>
+          {series !== undefined && (
+            <span className="text-sm text-muted-foreground">
+              <PartChip
+                series={series && { title: series.label }}
+                partNumber={partNumber ? Number(partNumber) : null}
+              />
+            </span>
+          )}
         </div>
         {actions && <div className="flex gap-1">{actions}</div>}
       </div>

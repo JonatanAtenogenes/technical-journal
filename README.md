@@ -62,14 +62,14 @@ Admin panel (/admin)  ──writes──▶  Supabase (Postgres + Storage)  ─�
 src/
 ├── app/
 │   ├── [locale]/          # Public site: home, projects/[slug], series/[slug]
-│   └── admin/             # Admin panel: projects, series, images (pages and Server Actions)
+│   └── admin/             # Admin panel: projects, series and their images (pages and Server Actions)
 ├── components/            # Case study, home, MDX and shared UI components
 ├── i18n/                  # next-intl routing and request config
 ├── lib/
 │   ├── content/           # Database types, Zod schemas, queries and mappers
 │   │   ├── projects/      # constants, schema, queries, mappers
 │   │   ├── series/        # schema, queries, mappers
-│   │   └── images/        # queries
+│   │   └── images/        # constants, schema, queries, commands
 │   └── supabase/          # Clients (server, static, browser), storage helpers, requireAdmin
 ├── messages/              # UI translations (en.json, es.json)
 └── proxy.ts               # Locale routing + admin session protection

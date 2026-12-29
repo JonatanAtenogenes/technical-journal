@@ -160,13 +160,13 @@ export async function getSeriesSlugs(
 // ---- Admin reads (session client) ----
 
 const ADMIN_SERIES_LIST_COLUMNS = `
-  id, slug, updated_at,
+  id, slug, updated_at, cover_image_id,
   series_i18n!inner ( title ),
   projects ( id, status, part_number, updated_at, cover_image_id )
 ` as const;
 
 const ADMIN_SERIES_DETAIL_COLUMNS = `
-  id, slug, tags,
+  id, slug, tags, cover_image_id,
   series_i18n ( locale, title, description ),
   projects (
     id, slug, status, part_number, cover_image_id,
@@ -176,7 +176,9 @@ const ADMIN_SERIES_DETAIL_COLUMNS = `
 
 const SERIES_EDIT_COLUMNS = `
   id, slug, tags,
-  series_i18n ( locale, title, description )
+  cover:cover_image_id ( id, storage_path, alt ),
+  series_i18n ( locale, title, description ),
+  projects ( id, slug, part_number, cover_image_id, project_i18n ( locale, title ) )
 ` as const;
 
 // Visible series for the admin list with their visible parts, the ones
@@ -237,6 +239,8 @@ export async function getSeriesForEdit(
     .select(SERIES_EDIT_COLUMNS)
     .eq('slug', slug)
     .is('deleted_at', null)
+    .is('projects.deleted_at', null)
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true })
     .maybeSingle();
 
   if (error) throwQueryError(`Failed to load series "${slug}"`, error);

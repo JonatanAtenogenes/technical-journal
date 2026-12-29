@@ -4,7 +4,12 @@ import type { LocalizedText } from '@/lib/content/database';
 import type { TypedSupabaseClient } from '@/lib/supabase/types';
 import { IMAGE_BUCKET } from '@/lib/supabase/storage';
 import { fail, fromDatabaseError, ok, type Result } from '@/lib/content/result';
-import type { ContentImageInput, CoverImageInput } from './schema';
+import type {
+  ContentImageInput,
+  CoverImageInput,
+  RemovePartCoversInput,
+  UpdateImageInput,
+} from './schema';
 
 const IMAGE_COLUMNS = 'id, storage_path, width, height, alt' as const;
 
@@ -14,14 +19,13 @@ function toLocalizedText(en: string, es?: string): LocalizedText {
   return es ? { en, es } : { en };
 }
 
-// Uploads the file under {folder}/{projectId}/ and reads its dimensions.
+// Uploads the file under {folder}/ and reads its dimensions.
 // Width and height only reserve layout space, so failing to read them
 // doesn't block the upload.
 async function storeFile(
   supabase: TypedSupabaseClient,
   file: File,
-  folder: 'covers' | 'content',
-  projectId: string,
+  folder: string,
 ): Promise<
   Result<{ storagePath: string; width: number | null; height: number | null }>
 > {
@@ -36,7 +40,7 @@ async function storeFile(
   } catch {}
 
   const safeName = file.name.replace(/[^a-zA-Z0-9.\-_]/g, '-');
-  const storagePath = `${folder}/${projectId}/${Date.now()}-${safeName}`;
+  const storagePath = `${folder}/${Date.now()}-${safeName}`;
 
   const { error } = await supabase.storage
     .from(IMAGE_BUCKET)
@@ -47,15 +51,18 @@ async function storeFile(
   return ok({ storagePath, width, height });
 }
 
-// Removes a file that no row points to. A failure only leaves an orphaned
-// file, invisible on the site, so it's logged instead of reported.
-async function removeFile(supabase: TypedSupabaseClient, storagePath: string) {
+// Removes files that no row points to. A failure only leaves orphaned
+// files, invisible on the site, so it's logged instead of reported.
+async function removeFiles(
+  supabase: TypedSupabaseClient,
+  storagePaths: string[],
+) {
   const { error } = await supabase.storage
     .from(IMAGE_BUCKET)
-    .remove([storagePath]);
+    .remove(storagePaths);
 
   if (error) {
-    console.error(`Could not remove orphaned file ${storagePath}`, error);
+    console.error(`Could not remove files ${storagePaths.join(', ')}`, error);
   }
 }
 
@@ -68,8 +75,7 @@ export async function createContentImage(
   const stored = await storeFile(
     supabase,
     input.file,
-    'content',
-    input.projectId,
+    `content/${input.projectId}`,
   );
   if (!stored.success) return stored;
 
@@ -83,12 +89,15 @@ export async function createContentImage(
       width: stored.data.width,
       height: stored.data.height,
       alt: toLocalizedText(input.altEn, input.altEs),
+      caption: input.captionEn
+        ? toLocalizedText(input.captionEn, input.captionEs)
+        : null,
     })
     .select(IMAGE_COLUMNS)
     .single();
 
   if (error) {
-    await removeFile(supabase, stored.data.storagePath);
+    await removeFiles(supabase, [stored.data.storagePath]);
     return fail(fromDatabaseError(error));
   }
 
@@ -98,7 +107,8 @@ export async function createContentImage(
 // Deletes the row first and the file second. If the file removal fails,
 // what's left is an orphaned file; the other order could leave a row
 // pointing to a missing file, which shows as a broken image.
-// Deleting a cover row clears projects.cover_image_id (ON DELETE SET NULL).
+// Deleting a cover row clears the cover_image_id that points to it (ON
+// DELETE SET NULL), in projects and in series.
 export async function deleteImageById(
   supabase: TypedSupabaseClient,
   id: string,
@@ -113,37 +123,105 @@ export async function deleteImageById(
   if (error) return fail(fromDatabaseError(error));
   if (!data) return fail('This image no longer exists. Reload the page.');
 
-  await removeFile(supabase, data.storage_path);
+  await removeFiles(supabase, [data.storage_path]);
 
   return ok(undefined);
 }
 
-// Uploads a new cover, links it to the project and then deletes the old
-// one. Storage can't join a database transaction, so the order makes every
-// failure leave at most an orphan, never a project without a valid cover.
-export async function replaceProjectCover(
+// Changes the texts of an image and, when a file comes with them, the
+// image itself. The row stays the same, so whatever points to it (a slot
+// in the text, a cover) keeps working.
+//
+// Same order as a cover: the new file goes up first and the old one is
+// removed last, so no failure leaves the row without a file.
+export async function updateImageById(
+  supabase: TypedSupabaseClient,
+  input: UpdateImageInput,
+): Promise<Result> {
+  const { data: current, error: readError } = await supabase
+    .from('images')
+    .select('storage_path')
+    .eq('id', input.imageId)
+    .maybeSingle();
+
+  if (readError) return fail(fromDatabaseError(readError));
+  if (!current) return fail('This image no longer exists. Reload the page.');
+
+  const texts = {
+    alt: toLocalizedText(input.altEn, input.altEs),
+    caption: input.captionEn
+      ? toLocalizedText(input.captionEn, input.captionEs)
+      : null,
+  };
+
+  if (!input.file) {
+    const { error } = await supabase
+      .from('images')
+      .update(texts)
+      .eq('id', input.imageId);
+
+    return error ? fail(fromDatabaseError(error)) : ok(undefined);
+  }
+
+  // Next to the old one, in the folder of its project.
+  const folder = current.storage_path.slice(
+    0,
+    current.storage_path.lastIndexOf('/'),
+  );
+  const stored = await storeFile(supabase, input.file, folder);
+  if (!stored.success) return stored;
+
+  const { error } = await supabase
+    .from('images')
+    .update({
+      ...texts,
+      storage_path: stored.data.storagePath,
+      width: stored.data.width,
+      height: stored.data.height,
+    })
+    .eq('id', input.imageId);
+
+  if (error) {
+    await removeFiles(supabase, [stored.data.storagePath]);
+    return fail(fromDatabaseError(error));
+  }
+
+  await removeFiles(supabase, [current.storage_path]);
+
+  return ok(undefined);
+}
+
+// Uploads a new cover, links it to its project or series and then deletes
+// the old one. Storage can't join a database transaction, so the order
+// makes every failure leave at most an orphan, never an entry without a
+// valid cover.
+export async function replaceCover(
   supabase: TypedSupabaseClient,
   input: CoverImageInput,
 ) {
-  const { data: project, error: projectError } = await supabase
-    .from('projects')
+  const table = input.owner === 'series' ? 'series' : 'projects';
+
+  const { data: owner, error: ownerError } = await supabase
+    .from(table)
     .select('cover_image_id')
-    .eq('id', input.projectId)
+    .eq('id', input.ownerId)
     .is('deleted_at', null)
     .maybeSingle();
 
-  if (projectError) return fail(fromDatabaseError(projectError));
-  if (!project) return fail('This project no longer exists or is hidden.');
+  if (ownerError) return fail(fromDatabaseError(ownerError));
+  if (!owner) return fail(`This ${input.owner} no longer exists or is hidden.`);
 
   const stored = await storeFile(
     supabase,
     input.file,
-    'covers',
-    input.projectId,
+    // Projects keep the folder their covers already have.
+    input.owner === 'series'
+      ? `covers/series/${input.ownerId}`
+      : `covers/${input.ownerId}`,
   );
   if (!stored.success) return stored;
 
-  // Covers have no project_id: the project points at them instead.
+  // Covers have no project_id: their owner points at them instead.
   const { data: image, error: insertError } = await supabase
     .from('images')
     .insert({
@@ -157,14 +235,14 @@ export async function replaceProjectCover(
     .single();
 
   if (insertError) {
-    await removeFile(supabase, stored.data.storagePath);
+    await removeFiles(supabase, [stored.data.storagePath]);
     return fail(fromDatabaseError(insertError));
   }
 
   const { error: linkError } = await supabase
-    .from('projects')
+    .from(table)
     .update({ cover_image_id: image.id })
-    .eq('id', input.projectId);
+    .eq('id', input.ownerId);
 
   if (linkError) {
     await deleteImageById(supabase, image.id);
@@ -172,12 +250,60 @@ export async function replaceProjectCover(
   }
 
   // The new cover is live; a failure here only leaves the old one orphaned.
-  if (project.cover_image_id) {
-    const removed = await deleteImageById(supabase, project.cover_image_id);
+  if (owner.cover_image_id) {
+    const removed = await deleteImageById(supabase, owner.cover_image_id);
     if (!removed.success) {
       console.error('Could not delete the previous cover', removed.error);
     }
   }
 
   return ok(image);
+}
+
+// Deletes the own covers of some parts, so they show the one of their
+// series. The rows go in a single statement: either all of them or none.
+export async function removeCoversOfParts(
+  supabase: TypedSupabaseClient,
+  input: RemovePartCoversInput,
+): Promise<Result> {
+  const { data: series, error: seriesError } = await supabase
+    .from('series')
+    .select('cover_image_id')
+    .eq('id', input.seriesId)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (seriesError) return fail(fromDatabaseError(seriesError));
+  // Checked here too: without it, the parts would end up with no cover.
+  if (!series?.cover_image_id) {
+    return fail('This series has no cover to share. Reload the page.');
+  }
+
+  const { data: parts, error: partsError } = await supabase
+    .from('projects')
+    .select('cover_image_id')
+    .eq('series_id', input.seriesId)
+    .in('id', input.partIds)
+    // Never the image of the series itself.
+    .neq('cover_image_id', series.cover_image_id);
+
+  if (partsError) return fail(fromDatabaseError(partsError));
+
+  const coverIds = parts.flatMap((part) => part.cover_image_id ?? []);
+  if (coverIds.length === 0) return ok(undefined);
+
+  const { data: removed, error } = await supabase
+    .from('images')
+    .delete()
+    .in('id', coverIds)
+    .select('storage_path');
+
+  if (error) return fail(fromDatabaseError(error));
+
+  await removeFiles(
+    supabase,
+    removed.map((image) => image.storage_path),
+  );
+
+  return ok(undefined);
 }

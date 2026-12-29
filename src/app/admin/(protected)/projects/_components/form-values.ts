@@ -118,7 +118,10 @@ export function replaceCategory(
   return next ?? '';
 }
 
-export function hasRequiredDetails(content: LocaleContent): boolean {
+// Also used by the series form, whose content is only these two.
+export function hasRequiredDetails(
+  content: Pick<LocaleContent, 'title' | 'description'>,
+): boolean {
   return content.title.trim() !== '' && content.description.trim() !== '';
 }
 

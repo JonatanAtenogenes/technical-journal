@@ -17,11 +17,11 @@ import {
   LINK_ICONS,
   type ProjectStatus,
 } from '@/lib/content/projects/constants';
-import { CoverImageUploader, type CoverImage } from './cover-image-uploader';
 import type { LinkEntry, MetaValues, SeriesCategory } from './form-values';
 import { StatusField } from './status-field';
 import { TagInput } from './tag-input';
 import { toTagKey } from '@/lib/content/tags/standard';
+import { SlugInput } from '@/app/admin/(protected)/projects/_components/slug-input';
 
 // Select item value for "no series". The form state keeps '' for that
 // case; this sentinel only exists so the option can be picked in the UI.
@@ -50,10 +50,6 @@ type BasicInfoStepProps = {
   seriesOptions: SeriesOption[];
   knownTags: string[];
   currentYear: number;
-  // Cover upload needs an existing project row (FK), so it's only
-  // available in edit mode. projectId is undefined while creating.
-  projectId?: string;
-  initialCover: CoverImage | null;
 };
 
 // Step 1: everything that doesn't change between languages.
@@ -63,8 +59,6 @@ export function BasicInfoStep({
   seriesOptions,
   knownTags,
   currentYear,
-  projectId,
-  initialCover,
 }: BasicInfoStepProps) {
   // Whether the end year was put there by the status, not typed.
   const [endYearFilled, setEndYearFilled] = useState(false);
@@ -153,23 +147,13 @@ export function BasicInfoStep({
             number next to the series. */}
         <div className="col-span-2 space-y-2 md:col-span-1 md:col-start-1">
           <Label htmlFor="slug">Slug</Label>
-          {/* The box is this div: next to the prefix, the input starts
-              where the prefix ends, whatever the font. */}
-          <div className="flex h-9 items-center rounded-3xl border border-transparent bg-input/50 pl-3 text-base transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30 md:text-sm">
-            <span aria-hidden="true" className="text-muted-foreground">
-              /projects/
-            </span>
-            <input
-              id="slug"
-              value={value.slug}
-              onChange={(e) => onChange({ slug: e.target.value })}
-              placeholder="my-project"
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              className="h-full min-w-0 flex-1 rounded-r-3xl bg-transparent pr-3 pl-0.5 outline-none placeholder:text-muted-foreground"
-            />
-          </div>
+          <SlugInput
+            id="slug"
+            value={value.slug}
+            onChange={(slug) => onChange({ slug })}
+            prefix="/projects/"
+            placeholder="my-project"
+          />
         </div>
 
         <div className="col-span-2 md:col-span-1">
@@ -275,14 +259,6 @@ export function BasicInfoStep({
           Add link
         </Button>
       </div>
-
-      {projectId ? (
-        <CoverImageUploader projectId={projectId} initialCover={initialCover} />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          The cover is added after saving the project.
-        </p>
-      )}
     </section>
   );
 }

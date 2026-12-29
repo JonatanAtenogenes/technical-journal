@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ImageIcon, LayersIcon, LayoutGridIcon } from 'lucide-react';
+import { LayersIcon, LayoutGridIcon } from 'lucide-react';
 import type { AdminCounts } from '@/lib/content/admin-counts';
 import { cn } from '@/lib/utils';
 
@@ -14,8 +14,6 @@ const LINKS = [
     count: 'projects',
   },
   { href: '/admin/series', label: 'Series', icon: LayersIcon, count: 'series' },
-  // Temporary: goes away when images move into the project form (6.E).
-  { href: '/admin/images', label: 'Images', icon: ImageIcon, count: null },
 ] as const;
 
 // Projects lives at /admin but its other pages hang from /admin/projects,
@@ -36,7 +34,6 @@ export function AdminTopNav({ counts }: { counts: AdminCounts }) {
     <nav aria-label="Admin sections" className="hidden h-full gap-1 md:flex">
       {LINKS.map((link) => {
         const active = isActive(pathname, link.href);
-        const count = link.count ? counts[link.count] : null;
 
         return (
           <Link
@@ -51,9 +48,9 @@ export function AdminTopNav({ counts }: { counts: AdminCounts }) {
             )}
           >
             {link.label}
-            {count !== null && (
-              <span className="text-xs text-muted-foreground">{count}</span>
-            )}
+            <span className="text-xs text-muted-foreground">
+              {counts[link.count]}
+            </span>
           </Link>
         );
       })}
@@ -61,10 +58,14 @@ export function AdminTopNav({ counts }: { counts: AdminCounts }) {
   );
 }
 
-// The create and edit pages of a project, whose footer takes the place of
-// the bottom bar on mobile.
-function isProjectForm(pathname: string): boolean {
-  return pathname.startsWith('/admin/projects/');
+// The create and edit pages, whose footer takes the place of the bottom
+// bar on mobile.
+function isForm(pathname: string): boolean {
+  return (
+    pathname.startsWith('/admin/projects/') ||
+    pathname === '/admin/series/new' ||
+    /^\/admin\/series\/[^/]+\/edit$/.test(pathname)
+  );
 }
 
 // Fixed bar at the bottom of the screen, within thumb reach. Hidden from
@@ -72,7 +73,7 @@ function isProjectForm(pathname: string): boolean {
 export function AdminBottomNav() {
   const pathname = usePathname();
 
-  if (isProjectForm(pathname)) return null;
+  if (isForm(pathname)) return null;
 
   return (
     <nav

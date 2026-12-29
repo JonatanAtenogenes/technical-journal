@@ -11,12 +11,15 @@ import { HideProjectButton } from '../_components/hide-project-button';
 import { ProjectForm } from '../_components/project-form';
 import { getContentImages } from '@/lib/content/images/queries';
 
+// Creating a project lands here with ?created, to go on with its images.
 export default async function EditProjectPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ created?: string | string[] }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, { created }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
 
   const [project, seriesOptions, knownTags] = await Promise.all([
@@ -62,7 +65,8 @@ export default async function EditProjectPage({
         knownTags={knownTags}
         currentYear={getCurrentYear()}
         initialData={project}
-        uploadedSlots={images.map((image) => image.slot_key)}
+        images={images}
+        justCreated={created !== undefined}
       />
     </div>
   );
