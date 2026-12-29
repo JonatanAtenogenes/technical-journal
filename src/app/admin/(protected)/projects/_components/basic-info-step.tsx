@@ -17,7 +17,6 @@ import {
   LINK_ICONS,
   type ProjectStatus,
 } from '@/lib/content/projects/constants';
-import { CoverImageUploader, type CoverImage } from './cover-image-uploader';
 import type { LinkEntry, MetaValues, SeriesCategory } from './form-values';
 import { StatusField } from './status-field';
 import { TagInput } from './tag-input';
@@ -51,10 +50,6 @@ type BasicInfoStepProps = {
   seriesOptions: SeriesOption[];
   knownTags: string[];
   currentYear: number;
-  // Cover upload needs an existing project row (FK), so it's only
-  // available in edit mode. projectId is undefined while creating.
-  projectId?: string;
-  initialCover: CoverImage | null;
 };
 
 // Step 1: everything that doesn't change between languages.
@@ -64,8 +59,6 @@ export function BasicInfoStep({
   seriesOptions,
   knownTags,
   currentYear,
-  projectId,
-  initialCover,
 }: BasicInfoStepProps) {
   // Whether the end year was put there by the status, not typed.
   const [endYearFilled, setEndYearFilled] = useState(false);
@@ -266,14 +259,6 @@ export function BasicInfoStep({
           Add link
         </Button>
       </div>
-
-      {projectId ? (
-        <CoverImageUploader projectId={projectId} initialCover={initialCover} />
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          The cover is added after saving the project.
-        </p>
-      )}
     </section>
   );
 }

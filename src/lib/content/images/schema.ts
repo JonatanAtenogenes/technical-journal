@@ -26,17 +26,24 @@ export const coverImageSchema = imageTextsSchema.extend({
   ownerId: z.uuid(),
 });
 
-export const contentImageSchema = imageTextsSchema.extend({
-  file: imageFileSchema,
-  projectId: z.uuid(),
-  slotKey: z
-    .string()
-    .trim()
-    .regex(
-      /^[a-z0-9]+(-[a-z0-9]+)*$/,
-      'Use lowercase kebab-case for the slot, e.g. architecture-diagram.',
-    ),
-});
+export const contentImageSchema = imageTextsSchema
+  .extend({
+    file: imageFileSchema,
+    projectId: z.uuid(),
+    captionEn: optionalText,
+    captionEs: optionalText,
+    slotKey: z
+      .string()
+      .trim()
+      .regex(
+        /^[a-z0-9]+(-[a-z0-9]+)*$/,
+        'Use lowercase kebab-case for the slot, e.g. architecture-diagram.',
+      ),
+  })
+  // The site falls back to English, so a caption can't be only in Spanish.
+  .refine((image) => image.captionEn || !image.captionEs, {
+    message: 'Write the caption in English too.',
+  });
 
 // The texts of an image that is already uploaded.
 export const updateImageSchema = imageTextsSchema.extend({

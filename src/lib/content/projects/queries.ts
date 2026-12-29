@@ -115,7 +115,8 @@ const ADMIN_PROJECT_LIST_COLUMNS = `
 
 const PROJECT_EDIT_COLUMNS = `
   id, slug, status, start_year, end_year, series_id, part_number, tags, links,
-  cover:cover_image_id ( id, storage_path, width, height, alt ),
+  cover:cover_image_id ( id, storage_path, alt ),
+  series:series_id ( slug, cover:cover_image_id ( storage_path ) ),
   project_i18n ( locale, title, description, category, part_tags, mdx_content )
 ` as const;
 

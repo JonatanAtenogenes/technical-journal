@@ -33,6 +33,7 @@ type SeriesCoverStepProps = {
   cover: SeriesFormData['cover'];
   // Whether something here hasn't been saved, so leaving can ask first.
   onDirtyChange: (isDirty: boolean) => void;
+  onSaved: () => void;
 };
 
 // Step 2: the cover its parts share. It saves on its own, apart from the
@@ -41,6 +42,7 @@ export function SeriesCoverStep({
   seriesId,
   cover,
   onDirtyChange,
+  onSaved,
 }: SeriesCoverStepProps) {
   const saved = { altEn: cover?.alt.en ?? '', altEs: cover?.alt.es ?? '' };
   const [picked, setPicked] = useState<PickedImage | null>(null);
@@ -79,6 +81,7 @@ export function SeriesCoverStep({
         }
         onDone();
         onDirtyChange(false);
+        onSaved();
       } catch (caught) {
         // The network, or the server's size limit: both throw.
         console.error(caught);

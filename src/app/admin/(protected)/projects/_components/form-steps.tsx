@@ -8,6 +8,8 @@ type FormStepsProps = {
   // already filled in.
   isEditMode: boolean;
   onSelect: (step: number) => void;
+  // How many things a step is missing, by position. 0 shows nothing.
+  missing?: number[];
 };
 
 // The steps of the form, as tabs. The same on mobile, where the labels
@@ -17,6 +19,7 @@ export function FormSteps({
   current,
   isEditMode,
   onSelect,
+  missing = [],
 }: FormStepsProps) {
   return (
     <nav aria-label="Form steps">
@@ -52,6 +55,12 @@ export function FormSteps({
                     <span>{index + 1}</span>
                   )}
                   {label}
+                  {Boolean(missing[index]) && (
+                    <span className="rounded-full bg-status-progress px-1.5 font-medium text-status-progress-foreground">
+                      {missing[index]}
+                      <span className="sr-only"> missing</span>
+                    </span>
+                  )}
                 </span>
               </button>
             </li>

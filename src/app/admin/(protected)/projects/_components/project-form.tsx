@@ -1,17 +1,24 @@
 'use client';
 
-import { useState, useTransition, type ReactNode } from 'react';
+import {
+  useDeferredValue,
+  useMemo,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import { unstable_rethrow, useRouter } from 'next/navigation';
+import { CheckIcon } from 'lucide-react';
 import {
   createProject,
   updateProject,
 } from '@/app/admin/(protected)/projects/actions';
 import { Button } from '@/components/ui/button';
 import { projectDraftKey } from '@/lib/constants/storage-keys';
-import type { CreateProjectInput } from '@/lib/content/projects/schema';
+import type { ProjectImage } from '@/lib/content/images/queries';
+import type { ProjectFormData } from '@/lib/content/projects/mappers';
 import { BasicInfoStep, type SeriesOption } from './basic-info-step';
 import { BodyStep } from './body-step';
-import type { CoverImage } from './cover-image-uploader';
 import { DetailsStep } from './details-step';
 import { DiscardChangesDialog } from './discard-changes-dialog';
 import { FormFooter } from './form-footer';
@@ -30,6 +37,8 @@ import {
   type SeriesCategory,
   type StepError,
 } from './form-values';
+import { ImagesStep } from './images-step';
+import { getSlotUses } from './slot-use';
 import { useFormDraft } from './use-form-draft';
 
 type ProjectFormProps = {
@@ -50,12 +59,16 @@ type ProjectFormProps = {
   };
   // When provided, the form runs in edit mode: fields are pre-filled and
   // saving calls updateProject instead of createProject.
-  initialData?: CreateProjectInput & { id: string; cover: CoverImage | null };
-  // Edit mode only: slots of the images the project already has.
-  uploadedSlots?: string[];
+  initialData?: ProjectFormData;
+  // Edit mode only: the images the project already has.
+  images?: ProjectImage[];
+  // Right after creating it: opens on the images.
+  justCreated?: boolean;
 };
 
-const STEPS = ['Basic info', 'Content details', 'Body'] as const;
+const STEPS = ['Basic info', 'Details', 'Body', 'Images'] as const;
+const BODY = 2;
+const IMAGES = 3;
 
 export function ProjectForm({
   seriesOptions,
@@ -66,13 +79,14 @@ export function ProjectForm({
   actions,
   defaults,
   initialData,
-  uploadedSlots,
+  images = [],
+  justCreated = false,
 }: ProjectFormProps) {
   const router = useRouter();
   const isEditMode = Boolean(initialData);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(justCreated ? IMAGES : 0);
   // Shared by the steps: going from details to body keeps the language.
   const [locale, setLocale] = useState<FormLocale>('en');
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
@@ -101,8 +115,16 @@ export function ProjectForm({
     }
   }
 
-  const isLastStep = step === STEPS.length - 1;
   const series = seriesOptions.find((s) => s.id === values.meta.seriesId);
+
+  // Reads both bodies: deferred, typing goes first.
+  const enBody = useDeferredValue(values.en.mdx_content);
+  const esBody = useDeferredValue(values.es.mdx_content);
+  const slotUses = useMemo(() => getSlotUses(enBody, esBody), [enBody, esBody]);
+  const uploadedSlots = images.map((image) => image.slot_key);
+  const missingImages = slotUses.filter(
+    (use) => !uploadedSlots.includes(use.slot),
+  ).length;
 
   function change(patch: Partial<FormValues>) {
     setValues((prev) => ({ ...(prev ?? values), ...patch }));
@@ -151,6 +173,11 @@ export function ProjectForm({
         const stepError = getStepError(i, values);
         if (stepError) return showStep(i, stepError);
       }
+      if (target === IMAGES) {
+        return showStep(BODY, {
+          message: 'Save the project first: its images need it to exist.',
+        });
+      }
     }
     showStep(target);
   }
@@ -196,6 +223,10 @@ export function ProjectForm({
     router.push(back.href);
   }
 
+  // Images save on their own: there's nothing for Save to do, unless the
+  // other steps were left with changes.
+  const isDone = step === IMAGES && !isDirty;
+
   return (
     // pb-20: room for the fixed footer.
     <div className="space-y-6 pb-20">
@@ -213,7 +244,16 @@ export function ProjectForm({
         current={step}
         isEditMode={isEditMode}
         onSelect={goTo}
+        // While creating, none can be uploaded yet.
+        missing={isEditMode ? [0, 0, 0, missingImages] : undefined}
       />
+
+      {justCreated && step === IMAGES && (
+        <p className="flex items-center gap-2 rounded-lg bg-status-completed px-3.5 py-2.5 text-sm text-status-completed-foreground">
+          <CheckIcon className="size-4 shrink-0" aria-hidden="true" />
+          Project saved. Upload its images, or leave them for later.
+        </p>
+      )}
 
       {isRestored && (
         <div className="flex items-center justify-between gap-3 rounded-lg bg-status-progress px-3.5 py-2 text-sm text-status-progress-foreground">
@@ -233,8 +273,6 @@ export function ProjectForm({
             seriesOptions={seriesOptions}
             knownTags={knownTags}
             currentYear={currentYear}
-            projectId={initialData?.id}
-            initialCover={initialData?.cover ?? null}
           />
         )}
 
@@ -248,14 +286,23 @@ export function ProjectForm({
           />
         )}
 
-        {step === 2 && (
+        {step === BODY && (
           <BodyStep
             values={values}
             onChange={changeContent}
             locale={locale}
             onLocaleChange={setLocale}
             projectId={initialData?.id}
-            uploadedSlots={uploadedSlots}
+            uploadedSlots={isEditMode ? uploadedSlots : undefined}
+          />
+        )}
+
+        {step === IMAGES && initialData && (
+          <ImagesStep
+            project={initialData}
+            images={images}
+            slotUses={slotUses}
+            onSaved={() => setSaveState('saved')}
           />
         )}
       </div>
@@ -269,17 +316,21 @@ export function ProjectForm({
               ? 'Unsaved changes'
               : saveState === 'saved'
                 ? 'Saved'
-                : null
+                : isDone
+                  ? 'Images save right away'
+                  : null
         }
         start={
           <>
-            <Button
-              variant="ghost"
-              disabled={isPending}
-              onClick={() => (isDirty ? setIsDiscardOpen(true) : leave())}
-            >
-              Cancel
-            </Button>
+            {!isDone && (
+              <Button
+                variant="ghost"
+                disabled={isPending}
+                onClick={() => (isDirty ? setIsDiscardOpen(true) : leave())}
+              >
+                Cancel
+              </Button>
+            )}
             {!isEditMode && step > 0 && (
               <Button variant="outline" onClick={() => goTo(step - 1)}>
                 Back
@@ -288,7 +339,9 @@ export function ProjectForm({
           </>
         }
         end={
-          isEditMode || isLastStep ? (
+          isDone ? (
+            <Button onClick={leave}>Done</Button>
+          ) : isEditMode || step === BODY ? (
             <Button disabled={isPending} onClick={save}>
               {isPending
                 ? 'Saving...'

@@ -101,10 +101,9 @@ export type ProjectEditRow = Pick<
   | 'tags'
   | 'links'
 > & {
-  cover: Pick<
-    TableRow<'images'>,
-    'id' | 'storage_path' | 'width' | 'height' | 'alt'
-  > | null;
+  cover: Pick<TableRow<'images'>, 'id' | 'storage_path' | 'alt'> | null;
+  series:
+    (Pick<TableRow<'series'>, 'slug'> & { cover: CoverRow | null }) | null;
   project_i18n: ProjectEditTranslationRow[];
 };
 
@@ -139,5 +138,9 @@ export function toProjectFormData(row: ProjectEditRow) {
     en: toFormTranslation(pickTranslation(row.project_i18n, 'en')),
     es: toFormTranslation(pickTranslation(row.project_i18n, 'es')),
     cover: row.cover,
+    // The saved series and the cover it lends. null for a standalone one.
+    series: row.series,
   };
 }
+
+export type ProjectFormData = ReturnType<typeof toProjectFormData>;

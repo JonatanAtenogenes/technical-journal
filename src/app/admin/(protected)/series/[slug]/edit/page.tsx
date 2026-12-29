@@ -4,15 +4,22 @@ import { listKnownTags } from '@/lib/content/tags/queries';
 import { createClient } from '@/lib/supabase/server';
 import { SeriesForm } from '../../_components/series-form';
 
-// Creating a series lands here with ?created, to go on with its cover.
+// Creating a series lands here with ?created, to go on with its cover. A
+// part links to it with ?step=cover.
 export default async function EditSeriesPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ created?: string | string[] }>;
+  searchParams: Promise<{
+    created?: string | string[];
+    step?: string | string[];
+  }>;
 }) {
-  const [{ slug }, { created }] = await Promise.all([params, searchParams]);
+  const [{ slug }, { created, step }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const supabase = await createClient();
   const [series, knownTags] = await Promise.all([
     getSeriesForEdit(supabase, slug),
@@ -32,6 +39,7 @@ export default async function EditSeriesPage({
         knownTags={knownTags}
         initialData={series}
         justCreated={created !== undefined}
+        startOnCover={created !== undefined || step === 'cover'}
       />
     </div>
   );

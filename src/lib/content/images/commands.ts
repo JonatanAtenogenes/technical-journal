@@ -85,6 +85,9 @@ export async function createContentImage(
       width: stored.data.width,
       height: stored.data.height,
       alt: toLocalizedText(input.altEn, input.altEs),
+      caption: input.captionEn
+        ? toLocalizedText(input.captionEn, input.captionEs)
+        : null,
     })
     .select(IMAGE_COLUMNS)
     .single();

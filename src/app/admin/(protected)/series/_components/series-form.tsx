@@ -30,8 +30,9 @@ type SeriesFormProps = {
   knownTags: string[];
   // When provided, the form runs in edit mode.
   initialData?: SeriesFormData;
-  // Right after creating it: opens on the cover.
+  // Right after creating it: opens on the cover, with a notice.
   justCreated?: boolean;
+  startOnCover?: boolean;
 };
 
 const STEPS = ['Details', 'Cover'] as const;
@@ -50,12 +51,13 @@ export function SeriesForm({
   knownTags,
   initialData,
   justCreated = false,
+  startOnCover = justCreated,
 }: SeriesFormProps) {
   const router = useRouter();
   const isEditMode = Boolean(initialData);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState(justCreated ? COVER : DETAILS);
+  const [step, setStep] = useState(startOnCover ? COVER : DETAILS);
   const [locale, setLocale] = useState<FormLocale>('en');
   const [isCoverDirty, setIsCoverDirty] = useState(false);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
@@ -205,6 +207,7 @@ export function SeriesForm({
               seriesId={initialData.id}
               cover={initialData.cover}
               onDirtyChange={setIsCoverDirty}
+              onSaved={() => setSaveState('saved')}
             />
           </div>
         )}

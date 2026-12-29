@@ -16,9 +16,7 @@ import { fail, fromZodError } from '@/lib/content/result';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
-// Each action checks the session once and calls the image commands; none
-// of them calls another action. Inputs arrive as unknown and go through
-// Zod, file included (type and size).
+// refresh() in every action: the form that called it shows the change.
 
 export async function uploadContentImage(input: unknown) {
   const auth = await requireAdmin();
@@ -28,7 +26,10 @@ export async function uploadContentImage(input: unknown) {
   if (!parsed.success) return fail(fromZodError(parsed.error));
 
   const result = await createContentImage(auth.supabase, parsed.data);
-  if (result.success) revalidatePublicSite();
+  if (result.success) {
+    revalidatePublicSite();
+    refresh();
+  }
   return result;
 }
 

@@ -11,6 +11,7 @@ import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 // Server actions are public HTTP endpoints: whatever the form's types say,
 // the input arrives as unknown and is checked here before anything else.
 
+// Goes on to the images, which need the project to exist first.
 export async function createProject(input: unknown): Promise<Result> {
   const auth = await requireAdmin();
   if (!auth) return fail('Not authorized.');
@@ -22,7 +23,7 @@ export async function createProject(input: unknown): Promise<Result> {
   if (!saved.success) return saved;
 
   revalidatePublicSite();
-  redirect(`/admin/projects/${parsed.data.meta.slug}`);
+  redirect(`/admin/projects/${parsed.data.meta.slug}?created`);
 }
 
 // Stays on the page, so saving halfway through the body keeps the step and

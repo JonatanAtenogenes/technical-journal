@@ -21,6 +21,8 @@ type ImagePickerProps = {
   currentUrl: string | null;
   title: string;
   hint: string;
+  // cover crops it like the cards of the site; contain shows all of it.
+  fit?: 'cover' | 'contain';
 };
 
 function formatSize(bytes: number): string {
@@ -37,6 +39,7 @@ export function ImagePicker({
   currentUrl,
   title,
   hint,
+  fit = 'cover',
 }: ImagePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -96,7 +99,10 @@ export function ImagePicker({
             <img
               src={url}
               alt=""
-              className="absolute inset-0 size-full object-cover"
+              className={cn(
+                'absolute inset-0 size-full',
+                fit === 'cover' ? 'object-cover' : 'object-contain',
+              )}
             />
             <Button
               variant="outline"
