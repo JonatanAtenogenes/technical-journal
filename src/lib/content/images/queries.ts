@@ -32,17 +32,3 @@ export async function getContentImages(
 }
 
 export type ProjectImage = Awaited<ReturnType<typeof getContentImages>>[number];
-
-// Every content image, in display order, for the admin images page.
-// project_id is included so the page can group them by project.
-export async function listContentImages(supabase: TypedSupabaseClient) {
-  const { data, error } = await supabase
-    .from('images')
-    .select('id, storage_path, slot_key, width, height, alt, project_id')
-    .eq('kind', 'content')
-    .order('position', { ascending: true, nullsFirst: false });
-
-  if (error) throwQueryError('Failed to load content images', error);
-
-  return data.filter(hasSlotKey);
-}

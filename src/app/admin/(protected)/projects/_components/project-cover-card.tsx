@@ -8,7 +8,7 @@ import {
   deleteImage,
   updateImage,
   uploadCoverImage,
-} from '@/app/admin/(protected)/images/actions';
+} from '@/app/admin/(protected)/_actions/images';
 import {
   AlertDialog,
   AlertDialogAction,

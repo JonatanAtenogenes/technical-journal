@@ -9,7 +9,7 @@ import {
   deleteImage,
   updateImage,
   uploadCoverImage,
-} from '@/app/admin/(protected)/images/actions';
+} from '@/app/admin/(protected)/_actions/images';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,10 +27,12 @@ import { Label } from '@/components/ui/label';
 import type { Result } from '@/lib/content/result';
 import type { SeriesFormData } from '@/lib/content/series/mappers';
 import { getImagePublicUrl } from '@/lib/supabase/storage';
+import { PartsCoverNote } from './parts-cover-note';
 
 type SeriesCoverStepProps = {
   seriesId: string;
   cover: SeriesFormData['cover'];
+  parts: SeriesFormData['parts'];
   // Whether something here hasn't been saved, so leaving can ask first.
   onDirtyChange: (isDirty: boolean) => void;
   onSaved: () => void;
@@ -41,6 +43,7 @@ type SeriesCoverStepProps = {
 export function SeriesCoverStep({
   seriesId,
   cover,
+  parts,
   onDirtyChange,
   onSaved,
 }: SeriesCoverStepProps) {
@@ -184,13 +187,12 @@ export function SeriesCoverStep({
           </p>
         )}
 
-        <div className="space-y-1 rounded-xl border bg-muted/40 p-4">
-          <p className="text-sm font-semibold">Every part uses this cover</p>
-          <p className="text-xs text-muted-foreground">
-            A part can still have its own; that one wins. If a part leaves the
-            series, it stops using it.
-          </p>
-        </div>
+        <PartsCoverNote
+          seriesId={seriesId}
+          parts={parts}
+          hasCover={cover !== null}
+          onSaved={onSaved}
+        />
       </div>
     </div>
   );

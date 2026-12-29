@@ -206,6 +206,7 @@ export function SeriesForm({
             <SeriesCoverStep
               seriesId={initialData.id}
               cover={initialData.cover}
+              parts={initialData.parts}
               onDirtyChange={setIsCoverDirty}
               onSaved={() => setSaveState('saved')}
             />

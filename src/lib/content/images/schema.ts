@@ -58,6 +58,13 @@ export const updateImageSchema = imageTextsSchema
   })
   .refine(hasEnglishCaption, captionError);
 
+// The parts of a series that stop having their own cover.
+export const removePartCoversSchema = z.object({
+  seriesId: z.uuid(),
+  partIds: z.array(z.uuid()).min(1, 'Choose at least one part.'),
+});
+
 export type CoverImageInput = z.infer<typeof coverImageSchema>;
 export type ContentImageInput = z.infer<typeof contentImageSchema>;
 export type UpdateImageInput = z.infer<typeof updateImageSchema>;
+export type RemovePartCoversInput = z.infer<typeof removePartCoversSchema>;

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { deleteImage } from '@/app/admin/(protected)/images/actions';
+import { deleteImage } from '@/app/admin/(protected)/_actions/images';
 import {
   AlertDialog,
   AlertDialogAction,

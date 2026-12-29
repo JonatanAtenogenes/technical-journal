@@ -173,23 +173,6 @@ export async function listProjectsForAdmin(supabase: TypedSupabaseClient) {
   );
 }
 
-// { id, label } pairs for project pickers, newest first.
-export async function listProjectOptions(supabase: TypedSupabaseClient) {
-  const { data, error } = await supabase
-    .from('projects')
-    .select('id, slug, project_i18n!inner ( title )')
-    .is('deleted_at', null)
-    .eq('project_i18n.locale', 'en')
-    .order('created_at', { ascending: false });
-
-  if (error) throwQueryError('Failed to load project options', error);
-
-  return data.map((row) => ({
-    id: row.id,
-    label: row.project_i18n[0]?.title ?? row.slug,
-  }));
-}
-
 // Category of the last part of each series, by series id: a new part
 // starts with it.
 export async function listSeriesCategories(supabase: TypedSupabaseClient) {

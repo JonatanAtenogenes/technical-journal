@@ -154,6 +154,12 @@ function toFormTranslation(row: SeriesEditTranslationRow | undefined) {
 
 export type SeriesFormRow = SeriesEditRow & {
   cover: Pick<TableRow<'images'>, 'id' | 'storage_path' | 'alt'> | null;
+  projects: (Pick<
+    TableRow<'projects'>,
+    'id' | 'slug' | 'part_number' | 'cover_image_id'
+  > & {
+    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
+  })[];
 };
 
 // Shapes a series row into the edit form's initialData.
@@ -164,6 +170,13 @@ export function toSeriesFormData(row: SeriesFormRow) {
     en: toFormTranslation(pickTranslation(row.series_i18n, 'en')),
     es: toFormTranslation(pickTranslation(row.series_i18n, 'es')),
     cover: row.cover,
+    // Visible parts, in reading order: the ones that share the cover.
+    parts: row.projects.map((part) => ({
+      id: part.id,
+      partNumber: part.part_number,
+      title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
+      hasOwnCover: part.cover_image_id !== null,
+    })),
   };
 }
 

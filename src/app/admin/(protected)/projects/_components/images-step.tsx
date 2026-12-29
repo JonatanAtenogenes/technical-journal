@@ -6,7 +6,7 @@ import { ImageDialog } from '@/app/admin/(protected)/_components/image-dialog';
 import {
   updateImage,
   uploadContentImage,
-} from '@/app/admin/(protected)/images/actions';
+} from '@/app/admin/(protected)/_actions/images';
 import type { ProjectImage } from '@/lib/content/images/queries';
 import type { ProjectFormData } from '@/lib/content/projects/mappers';
 import { getImagePublicUrl } from '@/lib/supabase/storage';
