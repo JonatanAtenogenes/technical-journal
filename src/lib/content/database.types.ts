@@ -248,6 +248,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_hidden_project: { Args: { p_id: string }; Returns: string[] }
+      delete_hidden_series: { Args: { p_id: string }; Returns: string[] }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       save_project: {
         Args: {
