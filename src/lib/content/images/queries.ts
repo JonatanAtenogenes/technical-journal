@@ -22,7 +22,9 @@ export async function getContentImages(
     .from('images')
     .select('id, slot_key, storage_path, width, height, alt, caption')
     .eq('project_id', projectId)
-    .eq('kind', 'content');
+    .eq('kind', 'content')
+    // Without an order, an image would move after editing it.
+    .order('slot_key');
 
   if (error) throwQueryError('Failed to load content images', error);
 

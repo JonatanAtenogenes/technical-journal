@@ -124,21 +124,65 @@ export async function deleteImageById(
   return ok(undefined);
 }
 
-// Changes the texts of an image without uploading it again.
-export async function updateImageTexts(
+// Changes the texts of an image and, when a file comes with them, the
+// image itself. The row stays the same, so whatever points to it (a slot
+// in the text, a cover) keeps working.
+//
+// Same order as a cover: the new file goes up first and the old one is
+// removed last, so no failure leaves the row without a file.
+export async function updateImageById(
   supabase: TypedSupabaseClient,
   input: UpdateImageInput,
 ): Promise<Result> {
-  const { data, error } = await supabase
+  const { data: current, error: readError } = await supabase
     .from('images')
-    .update({ alt: toLocalizedText(input.altEn, input.altEs) })
+    .select('storage_path')
     .eq('id', input.imageId)
-    .select('id');
+    .maybeSingle();
 
-  if (error) return fail(fromDatabaseError(error));
-  if (data.length === 0) {
-    return fail('This image no longer exists. Reload the page.');
+  if (readError) return fail(fromDatabaseError(readError));
+  if (!current) return fail('This image no longer exists. Reload the page.');
+
+  const texts = {
+    alt: toLocalizedText(input.altEn, input.altEs),
+    caption: input.captionEn
+      ? toLocalizedText(input.captionEn, input.captionEs)
+      : null,
+  };
+
+  if (!input.file) {
+    const { error } = await supabase
+      .from('images')
+      .update(texts)
+      .eq('id', input.imageId);
+
+    return error ? fail(fromDatabaseError(error)) : ok(undefined);
   }
+
+  // Next to the old one, in the folder of its project.
+  const folder = current.storage_path.slice(
+    0,
+    current.storage_path.lastIndexOf('/'),
+  );
+  const stored = await storeFile(supabase, input.file, folder);
+  if (!stored.success) return stored;
+
+  const { error } = await supabase
+    .from('images')
+    .update({
+      ...texts,
+      storage_path: stored.data.storagePath,
+      width: stored.data.width,
+      height: stored.data.height,
+    })
+    .eq('id', input.imageId);
+
+  if (error) {
+    await removeFile(supabase, stored.data.storagePath);
+    return fail(fromDatabaseError(error));
+  }
+
+  await removeFile(supabase, current.storage_path);
 
   return ok(undefined);
 }

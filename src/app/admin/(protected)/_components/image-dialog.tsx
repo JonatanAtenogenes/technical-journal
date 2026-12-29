@@ -45,6 +45,8 @@ type ImageDialogProps = {
   initialFields?: Partial<ImageFields>;
   // The image already uploaded, if any. Without one, a file is required.
   currentUrl?: string | null;
+  // To replace an image: the current one shows, but it doesn't count.
+  requiresNewFile?: boolean;
   saveLabel: string;
   // file: null when only the texts changed.
   onSave: (file: File | null, fields: ImageFields) => Promise<Result<unknown>>;
@@ -84,6 +86,7 @@ function ImageDialogForm({
   kind,
   initialFields,
   currentUrl = null,
+  requiresNewFile = false,
   saveLabel,
   onSave,
   onSaved,
@@ -108,7 +111,13 @@ function ImageDialogForm({
   }
 
   function save() {
-    if (!picked && !currentUrl) return setError('Choose an image first.');
+    if (!picked && (requiresNewFile || !currentUrl)) {
+      return setError(
+        requiresNewFile
+          ? 'Choose the new image first.'
+          : 'Choose an image first.',
+      );
+    }
     if (isContent && !fields.slotKey.trim()) {
       return setError('The slot is required: the text finds it by that name.');
     }

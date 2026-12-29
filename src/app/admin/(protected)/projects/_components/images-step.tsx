@@ -1,14 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { ImageDialog } from '@/app/admin/(protected)/_components/image-dialog';
-import { uploadContentImage } from '@/app/admin/(protected)/images/actions';
+import {
+  updateImage,
+  uploadContentImage,
+} from '@/app/admin/(protected)/images/actions';
 import type { ProjectImage } from '@/lib/content/images/queries';
 import type { ProjectFormData } from '@/lib/content/projects/mappers';
+import { getImagePublicUrl } from '@/lib/supabase/storage';
 import { ContentImageCard, MissingImageCard } from './content-image-card';
+import { DeleteImageDialog } from './delete-image-dialog';
 import { ProjectCoverCard } from './project-cover-card';
-import type { SlotUse } from './slot-use';
+import { getSlotUses, type SlotUse } from './slot-use';
 
 type ImagesStepProps = {
   project: ProjectFormData;
@@ -18,6 +23,16 @@ type ImagesStepProps = {
   onSaved: () => void;
 };
 
+// What the dialog is open for.
+type DialogTarget =
+  // slot: '' for an image the text doesn't use yet.
+  | { mode: 'upload'; slot: string }
+  | { mode: 'edit' | 'replace'; image: ProjectImage };
+
+function getLanguages(uses: SlotUse[], slot: string): string[] {
+  return uses.find((use) => use.slot === slot)?.languages ?? [];
+}
+
 // Step 4: the cover and the images of the text. Everything here saves on
 // its own, apart from the rest of the form.
 export function ImagesStep({
@@ -26,19 +41,42 @@ export function ImagesStep({
   slotUses,
   onSaved,
 }: ImagesStepProps) {
-  // The slot being uploaded: '' for an image the text doesn't use yet.
-  const [slotToUpload, setSlotToUpload] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
+  // Open or not goes apart from the target, which has to stay while the
+  // dialog closes.
+  const [target, setTarget] = useState<DialogTarget>({
+    mode: 'upload',
+    slot: '',
+  });
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [toDelete, setToDelete] = useState<ProjectImage | null>(null);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   const findImage = (slot: string) =>
     images.find((image) => image.slot_key === slot);
-  const isUsed = (image: ProjectImage) =>
-    slotUses.some((use) => use.slot === image.slot_key);
   const missingCount = slotUses.filter((use) => !findImage(use.slot)).length;
+  const unusedImages = images.filter(
+    (image) => getLanguages(slotUses, image.slot_key).length === 0,
+  );
 
-  function openUpload(slot: string) {
-    setSlotToUpload(slot);
-    setIsUploading(true);
+  function openDialog(next: DialogTarget) {
+    setTarget(next);
+    setIsDialogOpen(true);
+  }
+
+  function renderCard(image: ProjectImage) {
+    return (
+      <ContentImageCard
+        key={image.slot_key}
+        image={image}
+        languages={getLanguages(slotUses, image.slot_key)}
+        onEdit={() => openDialog({ mode: 'edit', image })}
+        onReplace={() => openDialog({ mode: 'replace', image })}
+        onDelete={() => {
+          setToDelete(image);
+          setIsDeleteOpen(true);
+        }}
+      />
+    );
   }
 
   return (
@@ -67,25 +105,21 @@ export function ImagesStep({
           {slotUses.map(({ slot, languages }) => {
             const image = findImage(slot);
             return image ? (
-              <ContentImageCard key={slot} image={image} />
+              renderCard(image)
             ) : (
               <MissingImageCard
                 key={slot}
                 slot={slot}
                 languages={languages}
-                onUpload={() => openUpload(slot)}
+                onUpload={() => openDialog({ mode: 'upload', slot })}
               />
             );
           })}
-          {images
-            .filter((image) => !isUsed(image))
-            .map((image) => (
-              <ContentImageCard key={image.slot_key} image={image} />
-            ))}
+          {unusedImages.map(renderCard)}
           <li>
             <button
               type="button"
-              onClick={() => openUpload('')}
+              onClick={() => openDialog({ mode: 'upload', slot: '' })}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-full sm:min-h-52 sm:flex-col"
             >
               <PlusIcon className="size-5" aria-hidden="true" />
@@ -96,22 +130,77 @@ export function ImagesStep({
       </section>
 
       <ImageDialog
-        open={isUploading}
-        onOpenChange={setIsUploading}
-        title={slotToUpload ? `Upload ${slotToUpload}` : 'Add an image'}
-        description={
-          slotToUpload
-            ? 'It appears in the text as soon as it is uploaded.'
-            : 'The text shows it with <ProjectImage slot="..." />.'
-        }
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
         kind="content"
-        initialFields={{ slotKey: slotToUpload }}
-        saveLabel="Upload image"
-        onSave={(file, fields) =>
-          uploadContentImage({ file, projectId: project.id, ...fields })
-        }
         onSaved={onSaved}
+        {...getDialogProps(target, project.id)}
       />
+
+      {toDelete && (
+        <DeleteImageDialog
+          open={isDeleteOpen}
+          onOpenChange={setIsDeleteOpen}
+          image={{ id: toDelete.id, slot: toDelete.slot_key }}
+          usedIn={getLanguages(slotUses, toDelete.slot_key)}
+          savedIn={getLanguages(
+            getSlotUses(project.en.mdx_content, project.es.mdx_content),
+            toDelete.slot_key,
+          )}
+          onDeleted={onSaved}
+        />
+      )}
     </div>
   );
+}
+
+// The same dialog uploads, edits and replaces: only the words, the values
+// it starts with and the action change.
+function getDialogProps(
+  target: DialogTarget,
+  projectId: string,
+): Pick<
+  ComponentProps<typeof ImageDialog>,
+  | 'title'
+  | 'description'
+  | 'initialFields'
+  | 'currentUrl'
+  | 'requiresNewFile'
+  | 'saveLabel'
+  | 'onSave'
+> {
+  if (target.mode === 'upload') {
+    return {
+      title: target.slot ? `Upload ${target.slot}` : 'Add an image',
+      description: target.slot
+        ? 'It appears in the text as soon as it is uploaded.'
+        : 'The text shows it with <ProjectImage slot="..." />.',
+      initialFields: { slotKey: target.slot },
+      saveLabel: 'Upload image',
+      onSave: (file, fields) =>
+        uploadContentImage({ file, projectId, ...fields }),
+    };
+  }
+
+  const { image, mode } = target;
+  const isReplacing = mode === 'replace';
+
+  return {
+    title: `${isReplacing ? 'Replace' : 'Edit'} ${image.slot_key}`,
+    description: isReplacing
+      ? 'The text keeps the same slot. The current file is deleted.'
+      : 'The alt text describes the image; the caption shows below it.',
+    initialFields: {
+      slotKey: image.slot_key,
+      altEn: image.alt.en ?? '',
+      altEs: image.alt.es ?? '',
+      captionEn: image.caption?.en ?? '',
+      captionEs: image.caption?.es ?? '',
+    },
+    currentUrl: getImagePublicUrl(image.storage_path),
+    requiresNewFile: isReplacing,
+    saveLabel: isReplacing ? 'Replace image' : 'Save',
+    onSave: (file, fields) =>
+      updateImage({ imageId: image.id, file: file ?? undefined, ...fields }),
+  };
 }

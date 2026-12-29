@@ -19,6 +19,13 @@ const imageTextsSchema = z.object({
   altEs: optionalText,
 });
 
+const captionFields = { captionEn: optionalText, captionEs: optionalText };
+
+// The site falls back to English, so a caption can't be only in Spanish.
+const hasEnglishCaption = (image: { captionEn?: string; captionEs?: string }) =>
+  Boolean(image.captionEn) || !image.captionEs;
+const captionError = { message: 'Write the caption in English too.' };
+
 // A cover belongs to a project or to a series, whose parts inherit it.
 export const coverImageSchema = imageTextsSchema.extend({
   file: imageFileSchema,
@@ -30,8 +37,7 @@ export const contentImageSchema = imageTextsSchema
   .extend({
     file: imageFileSchema,
     projectId: z.uuid(),
-    captionEn: optionalText,
-    captionEs: optionalText,
+    ...captionFields,
     slotKey: z
       .string()
       .trim()
@@ -40,15 +46,17 @@ export const contentImageSchema = imageTextsSchema
         'Use lowercase kebab-case for the slot, e.g. architecture-diagram.',
       ),
   })
-  // The site falls back to English, so a caption can't be only in Spanish.
-  .refine((image) => image.captionEn || !image.captionEs, {
-    message: 'Write the caption in English too.',
-  });
+  .refine(hasEnglishCaption, captionError);
 
-// The texts of an image that is already uploaded.
-export const updateImageSchema = imageTextsSchema.extend({
-  imageId: z.uuid(),
-});
+// An image that is already uploaded: its texts and, to replace it, another
+// file. The slot can't change, because the text uses it.
+export const updateImageSchema = imageTextsSchema
+  .extend({
+    imageId: z.uuid(),
+    file: imageFileSchema.optional(),
+    ...captionFields,
+  })
+  .refine(hasEnglishCaption, captionError);
 
 export type CoverImageInput = z.infer<typeof coverImageSchema>;
 export type ContentImageInput = z.infer<typeof contentImageSchema>;
