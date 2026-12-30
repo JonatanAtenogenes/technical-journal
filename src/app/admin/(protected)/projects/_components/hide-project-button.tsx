@@ -65,8 +65,8 @@ export function HideProjectDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Hide &quot;{projectTitle}&quot;?</AlertDialogTitle>
           <AlertDialogDescription>
-            It disappears from the site and from this list. Nothing is deleted:
-            it can be restored later from the database.
+            It disappears from the site. Nothing is deleted: it stays under
+            Hidden, in All entries, and can be restored from there.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <p className="text-sm text-destructive">{error}</p>}

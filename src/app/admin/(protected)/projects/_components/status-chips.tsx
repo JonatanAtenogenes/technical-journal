@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { EyeOffIcon } from 'lucide-react';
 import { StatusDot } from '@/components/shared/status-badge';
 import {
   PROJECT_STATUSES,
@@ -18,7 +20,7 @@ type StatusChipsProps = {
   onSelect: (filter: AdminListFilter | null) => void;
 };
 
-// Status filter, plus the entries that need attention.
+// Status filter, plus the entries that need attention and the hidden ones.
 export function StatusChips({
   params,
   allCount,
@@ -31,11 +33,31 @@ export function StatusChips({
     onSelect: () => onSelect(filter),
   });
 
+  // Kept while selected, so dealing with the last entry doesn't make the
+  // active filter disappear.
+  const isShown = (filter: AdminListFilter) =>
+    counts[filter] > 0 || params.status === filter;
+  const showAttention = isShown('attention');
+  const showHidden = isShown('hidden');
+
+  // On mobile the chosen chip can be outside the screen. Only the row
+  // moves: scrollIntoView would move the page too.
+  const rowRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = rowRef.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-current]');
+    if (!row || !chip) return;
+    row.scrollTo({
+      left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2,
+    });
+  }, [params.status]);
+
   return (
     // On mobile the row scrolls sideways, up to the edges of the screen.
     <nav
+      ref={rowRef}
       aria-label="Filter entries"
-      className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pt-1 pb-2.5 md:mx-0 md:flex-wrap md:px-0"
+      className="relative -mx-4 flex items-center gap-2 overflow-x-auto px-4 pt-1 pb-2.5 md:mx-0 md:flex-wrap md:px-0"
     >
       <Chip {...chipProps(null)} count={allCount}>
         All
@@ -57,22 +79,32 @@ export function StatusChips({
         </Chip>
       ))}
 
-      {/* Kept while it's selected, so fixing the last entry doesn't make
-          the active filter disappear. */}
-      {(counts.attention > 0 || params.status === 'attention') && (
-        <>
-          <span
-            aria-hidden="true"
-            className="hidden h-6 w-px bg-border md:block"
-          />
-          <Chip
-            {...chipProps('attention')}
-            count={counts.attention}
-            className="border-status-progress-dot text-status-progress-foreground"
-          >
-            Needs attention
-          </Chip>
-        </>
+      {(showAttention || showHidden) && (
+        <span
+          aria-hidden="true"
+          className="hidden h-6 w-px bg-border md:block"
+        />
+      )}
+
+      {showAttention && (
+        <Chip
+          {...chipProps('attention')}
+          count={counts.attention}
+          className="border-status-progress-dot text-status-progress-foreground"
+        >
+          Needs attention
+        </Chip>
+      )}
+
+      {showHidden && (
+        <Chip
+          {...chipProps('hidden')}
+          count={counts.hidden}
+          className="max-md:order-2"
+        >
+          <EyeOffIcon className="size-3.5" aria-hidden="true" />
+          Hidden
+        </Chip>
       )}
     </nav>
   );

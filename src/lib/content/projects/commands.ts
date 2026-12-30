@@ -49,7 +49,7 @@ export async function saveProject(
 }
 
 // Hides a visible project. Its images and translations stay, so it can be
-// restored later (trash view, phase 6.5).
+// restored later.
 export async function hideProject(
   supabase: TypedSupabaseClient,
   id: string,
@@ -70,4 +70,42 @@ export async function hideProject(
   }
 
   return ok(undefined);
+}
+
+// Brings a hidden project back to the site and to the lists.
+export async function restoreProject(
+  supabase: TypedSupabaseClient,
+  id: string,
+): Promise<Result> {
+  const { data: project, error: readError } = await supabase
+    .from('projects')
+    .select('part_number, series:series_id ( deleted_at )')
+    .eq('id', id)
+    .not('deleted_at', 'is', null)
+    .maybeSingle();
+
+  if (readError) return fail(fromDatabaseError(readError));
+  if (!project) {
+    return fail('This project no longer exists or is already visible.');
+  }
+
+  // On its own it would be a part of a series the site doesn't have.
+  if (project.series?.deleted_at) {
+    return fail('Its series is hidden. Restore the series first.');
+  }
+
+  const { error } = await supabase
+    .from('projects')
+    .update({ deleted_at: null })
+    .eq('id', id);
+
+  // Restoring only touches one unique rule: the part number, which another
+  // part may have taken in the meantime.
+  if (error?.code === '23505') {
+    return fail(
+      `The series already has a visible part ${project.part_number}. Change the number of that one, then restore this one.`,
+    );
+  }
+
+  return error ? fail(fromDatabaseError(error)) : ok(undefined);
 }

@@ -48,10 +48,16 @@ export function toProject(
 
 export type AdminProjectListRow = Pick<
   TableRow<'projects'>,
-  'id' | 'slug' | 'status' | 'updated_at' | 'part_number' | 'cover_image_id'
+  | 'id'
+  | 'slug'
+  | 'status'
+  | 'updated_at'
+  | 'deleted_at'
+  | 'part_number'
+  | 'cover_image_id'
 > & {
   series:
-    | (Pick<TableRow<'series'>, 'slug' | 'cover_image_id'> & {
+    | (Pick<TableRow<'series'>, 'slug' | 'deleted_at' | 'cover_image_id'> & {
         series_i18n: Pick<TableRow<'series_i18n'>, 'locale' | 'title'>[];
       })
     | null;
@@ -67,11 +73,14 @@ export function toAdminProjectListItem(
     slug: row.slug,
     status: row.status,
     updatedAt: row.updated_at,
+    // null while it's visible.
+    hiddenAt: row.deleted_at,
     // null for a standalone project.
     series: row.series && {
       slug: row.series.slug,
       title:
         pickTranslation(row.series.series_i18n, 'en')?.title ?? row.series.slug,
+      isHidden: row.series.deleted_at !== null,
     },
     partNumber: row.part_number,
     // The admin always shows the English title; the query only returns
