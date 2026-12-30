@@ -8,12 +8,14 @@ import {
   ContentImage,
   createMdxComponents,
 } from '@/components/mdx/project-image';
+import { remarkAllowedTags } from '@/lib/mdx/allowed-tags';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { getContentImages } from '@/lib/content/images/queries';
 
 type PreviewResult =
-  | { content: ReactNode; error?: undefined }
-  | { content?: undefined; error: string };
+  // removedTags: tags of the text that the site doesn't show.
+  | { content: ReactNode; removedTags: string[]; error?: undefined }
+  | { content?: undefined; removedTags?: undefined; error: string };
 
 // Reuses the same remark/rehype pipeline as the public site's MDX
 // rendering (see Database Schema doc: next-mdx-remote/rsc, remark-gfm,
@@ -46,7 +48,7 @@ export async function renderMdxPreview(
   const { supabase } = auth;
 
   if (!mdxContent.trim()) {
-    return { content: null };
+    return { content: null, removedTags: [] };
   }
 
   try {
@@ -54,18 +56,25 @@ export async function renderMdxPreview(
       ? await getContentImages(supabase, projectId)
       : [];
 
+    const removedTags = new Set<string>();
     const { content } = await compileMDX({
       source: mdxContent,
       options: {
         mdxOptions: {
-          remarkPlugins: [remarkGfm],
+          remarkPlugins: [
+            remarkGfm,
+            [
+              remarkAllowedTags,
+              { onRemove: (tag: string) => removedTags.add(tag) },
+            ],
+          ],
           rehypePlugins: [rehypeSlug],
         },
       },
       components: createMdxComponents(images, locale),
     });
 
-    return { content };
+    return { content, removedTags: [...removedTags] };
   } catch (err) {
     return {
       error:
