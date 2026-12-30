@@ -2,7 +2,8 @@ import { RestoreButton } from '@/app/admin/(protected)/_components/restore-butto
 import PartsBar from '@/components/shared/parts-bar';
 import type { HiddenSeriesListItem } from '@/lib/content/series/mappers';
 import { formatAdminDate } from '@/lib/format-admin-date';
-import { restoreHiddenSeries } from '../actions';
+import { deleteHiddenSeries, restoreHiddenSeries } from '../actions';
+import { DeleteForeverButton } from '@/app/admin/(protected)/_components/delete-forever-button';
 
 function countParts(count: number): string {
   return `${count} ${count === 1 ? 'part' : 'parts'}`;
@@ -46,12 +47,21 @@ export function HiddenSeriesCard({ series }: { series: HiddenSeriesListItem }) {
           {countParts(series.parts.length)}
           {series.hiddenAt && ` · Hidden ${formatAdminDate(series.hiddenAt)}`}
         </span>
-        <RestoreButton
-          kind="series"
-          title={series.title}
-          description={describeRestore(series)}
-          restore={restoreHiddenSeries.bind(null, series.id)}
-        />
+        <div className="flex items-center gap-1.5">
+          <DeleteForeverButton
+            kind="series"
+            title={series.title}
+            slug={series.slug}
+            parts={series.parts}
+            deleteForever={deleteHiddenSeries.bind(null, series.id)}
+          />
+          <RestoreButton
+            kind="series"
+            title={series.title}
+            description={describeRestore(series)}
+            restore={restoreHiddenSeries.bind(null, series.id)}
+          />
+        </div>
       </div>
     </li>
   );

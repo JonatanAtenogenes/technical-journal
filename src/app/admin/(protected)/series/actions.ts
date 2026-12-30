@@ -9,6 +9,7 @@ import {
   saveSeries,
 } from '@/lib/content/series/commands';
 import { fail, fromZodError, ok, type Result } from '@/lib/content/result';
+import { deleteHidden } from '@/lib/content/delete-hidden';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
@@ -76,4 +77,14 @@ export async function restoreHiddenSeries(seriesId: string): Promise<Result> {
   revalidatePublicSite();
   refresh();
   return restored;
+}
+
+// Nothing to revalidate: what's hidden isn't on the site.
+export async function deleteHiddenSeries(seriesId: string): Promise<Result> {
+  const auth = await requireAdmin();
+  if (!auth) return fail('Not authorized.');
+
+  const deleted = await deleteHidden(auth.supabase, 'series', seriesId);
+  if (deleted.success) refresh();
+  return deleted;
 }

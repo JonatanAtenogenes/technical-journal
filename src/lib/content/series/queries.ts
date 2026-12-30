@@ -178,7 +178,10 @@ const ADMIN_SERIES_DETAIL_COLUMNS = `
 const HIDDEN_SERIES_COLUMNS = `
   id, slug, deleted_at,
   series_i18n!inner ( title ),
-  projects ( id, status, deleted_at )
+  projects (
+    id, slug, status, part_number, deleted_at,
+    project_i18n ( locale, title )
+  )
 ` as const;
 
 const SERIES_EDIT_COLUMNS = `

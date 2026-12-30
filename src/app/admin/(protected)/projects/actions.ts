@@ -9,6 +9,7 @@ import {
   saveProject,
 } from '@/lib/content/projects/commands';
 import { fail, fromZodError, ok, type Result } from '@/lib/content/result';
+import { deleteHidden } from '@/lib/content/delete-hidden';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
@@ -85,4 +86,14 @@ export async function restoreHiddenProject(projectId: string): Promise<Result> {
   revalidatePublicSite();
   refresh();
   return restored;
+}
+
+// Nothing to revalidate: what's hidden isn't on the site.
+export async function deleteHiddenProject(projectId: string): Promise<Result> {
+  const auth = await requireAdmin();
+  if (!auth) return fail('Not authorized.');
+
+  const deleted = await deleteHidden(auth.supabase, 'project', projectId);
+  if (deleted.success) refresh();
+  return deleted;
 }

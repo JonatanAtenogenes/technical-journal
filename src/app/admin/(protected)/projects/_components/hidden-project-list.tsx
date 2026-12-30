@@ -12,7 +12,8 @@ import {
 import { PROJECT_STATUS_LABELS } from '@/lib/content/projects/constants';
 import type { AdminProjectListItem } from '@/lib/content/projects/mappers';
 import { formatAdminDate } from '@/lib/format-admin-date';
-import { restoreHiddenProject } from '../actions';
+import { deleteHiddenProject, restoreHiddenProject } from '../actions';
+import { DeleteForeverButton } from '@/app/admin/(protected)/_components/delete-forever-button';
 import { PartChip } from './part-chip';
 
 // Hidden entries: cards on mobile and a table from md up, like the normal
@@ -42,7 +43,7 @@ export function HiddenProjectList({
               <span className="text-xs text-muted-foreground">
                 Hidden {formatHiddenDate(project)}
               </span>
-              <RestoreAction project={project} />
+              <RowActions project={project} />
             </div>
           </li>
         ))}
@@ -56,7 +57,7 @@ export function HiddenProjectList({
             <col className="w-[24%]" />
             <col className="hidden w-36 lg:table-column" />
             <col className="w-28" />
-            <col className="w-36" />
+            <col className="w-44" />
           </colgroup>
           <TableHeader className="bg-muted/50 [&_th]:h-9 [&_th]:text-xs [&_th]:text-muted-foreground">
             <TableRow className="hover:bg-transparent">
@@ -92,7 +93,7 @@ export function HiddenProjectList({
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-end">
-                    <RestoreAction project={project} />
+                    <RowActions project={project} />
                   </div>
                 </TableCell>
               </TableRow>
@@ -115,6 +116,20 @@ function TitleAndSlug({ project }: RowProps) {
         {project.title}
       </p>
       <p className="truncate text-xs text-muted-foreground">{project.slug}</p>
+    </div>
+  );
+}
+
+function RowActions({ project }: RowProps) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <DeleteForeverButton
+        kind="project"
+        title={project.title}
+        slug={project.slug}
+        deleteForever={deleteHiddenProject.bind(null, project.id)}
+      />
+      <RestoreAction project={project} />
     </div>
   );
 }

@@ -141,7 +141,12 @@ export type HiddenSeriesListRow = Pick<
   'id' | 'slug' | 'deleted_at'
 > & {
   series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
-  projects: Pick<TableRow<'projects'>, 'id' | 'status' | 'deleted_at'>[];
+  projects: (Pick<
+    TableRow<'projects'>,
+    'id' | 'slug' | 'status' | 'part_number' | 'deleted_at'
+  > & {
+    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
+  })[];
 };
 
 export function toHiddenSeriesListItem(row: HiddenSeriesListRow) {
@@ -150,7 +155,12 @@ export function toHiddenSeriesListItem(row: HiddenSeriesListRow) {
     slug: row.slug,
     title: row.series_i18n[0]?.title ?? row.slug,
     hiddenAt: row.deleted_at,
-    parts: row.projects.map((part) => ({ id: part.id, status: part.status })),
+    parts: row.projects.map((part) => ({
+      id: part.id,
+      status: part.status,
+      partNumber: part.part_number,
+      title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
+    })),
     // Parts hidden along with the series have its same date, and those are
     // the ones the database brings back (cascade_series_soft_delete).
     returningCount: row.projects.filter(
