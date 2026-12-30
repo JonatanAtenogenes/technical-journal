@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { unstable_rethrow } from 'next/navigation';
 
 type HideProjectDialogProps = {
   projectId: string;
@@ -53,6 +54,9 @@ export function HideProjectDialog({
           onOpenChange(false);
         }
       } catch (caught) {
+        // The redirect also arrives here, as an error of Next.js: it has to
+        // go on its way.
+        unstable_rethrow(caught);
         console.error(caught);
         setError('Could not hide the project. Try again.');
       }
@@ -65,8 +69,8 @@ export function HideProjectDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Hide &quot;{projectTitle}&quot;?</AlertDialogTitle>
           <AlertDialogDescription>
-            It disappears from the site and from this list. Nothing is deleted:
-            it can be restored later from the database.
+            It disappears from the site. Nothing is deleted: it stays under
+            Hidden, in All entries, and can be restored from there.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <p className="text-sm text-destructive">{error}</p>}

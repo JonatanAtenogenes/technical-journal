@@ -53,7 +53,7 @@ async function storeFile(
 
 // Removes files that no row points to. A failure only leaves orphaned
 // files, invisible on the site, so it's logged instead of reported.
-async function removeFiles(
+export async function removeFiles(
   supabase: TypedSupabaseClient,
   storagePaths: string[],
 ) {

@@ -108,8 +108,8 @@ export async function getProjectSlugs(
 // ---- Admin reads (session client) ----
 
 const ADMIN_PROJECT_LIST_COLUMNS = `
-  id, slug, status, updated_at, part_number, cover_image_id,
-  series:series_id ( slug, cover_image_id, series_i18n ( locale, title ) ),
+  id, slug, status, updated_at, deleted_at, part_number, cover_image_id,
+  series:series_id ( slug, deleted_at, cover_image_id, series_i18n ( locale, title ) ),
   project_i18n!inner ( title )
 ` as const;
 
@@ -171,6 +171,21 @@ export async function listProjectsForAdmin(supabase: TypedSupabaseClient) {
       getEntryChecks({ id: row.id, hasCover: hasAnyCover(row, row.series) }),
     ),
   );
+}
+
+// Hidden projects for the admin list, last hidden first. They carry no
+// checks: there's nothing to fix in an entry that isn't on the site.
+export async function listHiddenProjects(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select(ADMIN_PROJECT_LIST_COLUMNS)
+    .not('deleted_at', 'is', null)
+    .eq('project_i18n.locale', 'en')
+    .order('deleted_at', { ascending: false });
+
+  if (error) throwQueryError('Failed to load hidden projects', error);
+
+  return data.map((row) => toAdminProjectListItem(row, []));
 }
 
 // Category of the last part of each series, by series id: a new part

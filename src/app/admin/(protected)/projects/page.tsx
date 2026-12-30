@@ -6,8 +6,12 @@ import {
   getSeriesFilterOptions,
   parseAdminListParams,
 } from '@/lib/content/projects/admin-list';
-import { listProjectsForAdmin } from '@/lib/content/projects/queries';
+import {
+  listHiddenProjects,
+  listProjectsForAdmin,
+} from '@/lib/content/projects/queries';
 import { createClient } from '@/lib/supabase/server';
+import { HiddenProjectList } from './_components/hidden-project-list';
 import { ProjectFilters } from './_components/project-filters';
 import { ProjectList } from './_components/project-list';
 import { ProjectPagination } from './_components/project-pagination';
@@ -19,8 +23,13 @@ export default async function AllEntriesPage({
 }) {
   const params = parseAdminListParams(await searchParams);
   const supabase = await createClient();
-  const projects = await listProjectsForAdmin(supabase);
+  const [visible, hidden] = await Promise.all([
+    listProjectsForAdmin(supabase),
+    listHiddenProjects(supabase),
+  ]);
+  const projects = [...visible, ...hidden];
   const list = getAdminListPage(projects, params);
+  const showsHidden = params.status === 'hidden';
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
@@ -54,7 +63,9 @@ export default async function AllEntriesPage({
       {list.total === 0 ? (
         <div className="space-y-3 py-12 text-center">
           <p className="text-muted-foreground">
-            No entries match these filters.
+            {showsHidden && hidden.length === 0
+              ? 'Nothing is hidden.'
+              : 'No entries match these filters.'}
           </p>
           <Button
             variant="outline"
@@ -66,7 +77,11 @@ export default async function AllEntriesPage({
         </div>
       ) : (
         <>
-          <ProjectList projects={list.items} />
+          {showsHidden ? (
+            <HiddenProjectList projects={list.items} />
+          ) : (
+            <ProjectList projects={list.items} />
+          )}
           <ProjectPagination
             params={params}
             page={list.page}

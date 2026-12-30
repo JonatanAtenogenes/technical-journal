@@ -18,8 +18,13 @@ export type AdminListSort = keyof typeof SORT_LABELS;
 // kebab-case, so the underscore keeps it from matching a real one.
 export const STANDALONE = '_standalone';
 
-// The chips: every status, plus the entries with something to fix.
-export const LIST_FILTERS = [...PROJECT_STATUSES, 'attention'] as const;
+// The chips: every status, plus the entries with something to fix and the
+// hidden ones.
+export const LIST_FILTERS = [
+  ...PROJECT_STATUSES,
+  'attention',
+  'hidden',
+] as const;
 export type AdminListFilter = (typeof LIST_FILTERS)[number];
 
 export type AdminListParams = {
@@ -120,15 +125,20 @@ export function needsAttention(entry: AdminProjectListItem): boolean {
   return entry.checks.length > 0;
 }
 
+// Hidden entries only match their own chip: "All" (null) and the rest are
+// about what's on the site.
 function matchesFilter(
   entry: AdminProjectListItem,
-  filter: AdminListFilter,
+  filter: AdminListFilter | null,
 ): boolean {
+  if (entry.hiddenAt) return filter === 'hidden';
+  if (filter === null) return true;
   return filter === 'attention'
     ? needsAttention(entry)
     : entry.status === filter;
 }
 
+// Expects visible and hidden entries, each in the order of its query.
 export function getAdminListPage(
   entries: AdminProjectListItem[],
   params: AdminListParams,
@@ -156,10 +166,9 @@ export function getAdminListPage(
     ]),
   ) as Record<AdminListFilter, number>;
 
-  const { status } = params;
-  const filtered = status
-    ? matches.filter((entry) => matchesFilter(entry, status))
-    : matches;
+  const filtered = matches.filter((entry) =>
+    matchesFilter(entry, params.status),
+  );
 
   // Hiding the only entry of the last page leaves the URL pointing to a
   // page that no longer exists: show the last one that does.
@@ -170,7 +179,7 @@ export function getAdminListPage(
   return {
     items: sortEntries(filtered, params.sort).slice(start, start + PAGE_SIZE),
     total: filtered.length,
-    allCount: matches.length,
+    allCount: matches.filter((entry) => matchesFilter(entry, null)).length,
     counts,
     page,
     pageCount,
@@ -180,8 +189,8 @@ export function getAdminListPage(
   };
 }
 
-// Series present in the list, for the filter. Taken from the entries so
-// it never offers a series without results.
+// Series present in the list, for the filter. Taken from the entries, the
+// hidden ones included, so it never offers a series without any.
 export function getSeriesFilterOptions(entries: AdminProjectListItem[]) {
   const titles = new Map<string, string>();
   for (const { series } of entries) {

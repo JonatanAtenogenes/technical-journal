@@ -3,8 +3,13 @@
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createSeriesSchema } from '@/lib/content/series/schema';
-import { hideSeries, saveSeries } from '@/lib/content/series/commands';
+import {
+  hideSeries,
+  restoreSeries,
+  saveSeries,
+} from '@/lib/content/series/commands';
 import { fail, fromZodError, ok, type Result } from '@/lib/content/result';
+import { deleteHidden } from '@/lib/content/delete-hidden';
 import { requireAdmin } from '@/lib/supabase/require-admin';
 import { revalidatePublicSite } from '@/lib/revalidate-public-site';
 
@@ -60,4 +65,26 @@ export async function softDeleteSeries(seriesId: string): Promise<Result> {
 
   revalidatePublicSite();
   redirect('/admin/series');
+}
+
+export async function restoreHiddenSeries(seriesId: string): Promise<Result> {
+  const auth = await requireAdmin();
+  if (!auth) return fail('Not authorized.');
+
+  const restored = await restoreSeries(auth.supabase, seriesId);
+  if (!restored.success) return restored;
+
+  revalidatePublicSite();
+  refresh();
+  return restored;
+}
+
+// Nothing to revalidate: what's hidden isn't on the site.
+export async function deleteHiddenSeries(seriesId: string): Promise<Result> {
+  const auth = await requireAdmin();
+  if (!auth) return fail('Not authorized.');
+
+  const deleted = await deleteHidden(auth.supabase, 'series', seriesId);
+  if (deleted.success) refresh();
+  return deleted;
 }
