@@ -36,6 +36,17 @@ export default async function AdminSeriesDetailPage({
             <h1 className="text-2xl font-semibold">{series.title}</h1>
             <p className="text-sm break-words text-muted-foreground">
               {series.slug} · {partCount} {partCount === 1 ? 'part' : 'parts'}
+              {series.hiddenPartCount > 0 && (
+                <>
+                  {' · '}
+                  <Link
+                    href={`/admin/projects?status=hidden&series=${series.slug}`}
+                    className="underline underline-offset-4 hover:text-foreground"
+                  >
+                    {series.hiddenPartCount} hidden
+                  </Link>
+                </>
+              )}
             </p>
           </div>
           <SeriesActions series={series} partCount={partCount} />

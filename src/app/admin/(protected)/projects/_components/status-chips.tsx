@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import Link from 'next/link';
 import { EyeOffIcon } from 'lucide-react';
+import { FilterChip } from '@/app/admin/(protected)/_components/filter-chip';
 import { StatusDot } from '@/components/shared/status-badge';
 import {
   PROJECT_STATUSES,
@@ -59,12 +59,12 @@ export function StatusChips({
       aria-label="Filter entries"
       className="relative -mx-4 flex items-center gap-2 overflow-x-auto px-4 pt-1 pb-2.5 md:mx-0 md:flex-wrap md:px-0"
     >
-      <Chip {...chipProps(null)} count={allCount}>
+      <FilterChip {...chipProps(null)} count={allCount}>
         All
-      </Chip>
+      </FilterChip>
 
       {PROJECT_STATUSES.map((status) => (
-        <Chip
+        <FilterChip
           key={status}
           {...chipProps(status)}
           count={counts[status]}
@@ -76,7 +76,7 @@ export function StatusChips({
         >
           <StatusDot status={status} />
           {PROJECT_STATUS_LABELS[status]}
-        </Chip>
+        </FilterChip>
       ))}
 
       {(showAttention || showHidden) && (
@@ -87,68 +87,25 @@ export function StatusChips({
       )}
 
       {showAttention && (
-        <Chip
+        <FilterChip
           {...chipProps('attention')}
           count={counts.attention}
           className="border-status-progress-dot text-status-progress-foreground"
         >
           Needs attention
-        </Chip>
+        </FilterChip>
       )}
 
       {showHidden && (
-        <Chip
+        <FilterChip
           {...chipProps('hidden')}
           count={counts.hidden}
           className="max-md:order-2"
         >
           <EyeOffIcon className="size-3.5" aria-hidden="true" />
           Hidden
-        </Chip>
+        </FilterChip>
       )}
     </nav>
-  );
-}
-
-type ChipProps = {
-  href: string;
-  active: boolean;
-  count: number;
-  onSelect: () => void;
-  className?: string;
-  children: React.ReactNode;
-};
-
-// Still a link, so it can be opened in a new tab, but a normal click goes
-// through onSelect: the parent knows if there is search text that isn't in
-// the URL yet.
-function Chip({
-  href,
-  active,
-  count,
-  onSelect,
-  className,
-  children,
-}: ChipProps) {
-  return (
-    <Link
-      href={href}
-      onNavigate={(event) => {
-        event.preventDefault();
-        onSelect();
-      }}
-      aria-current={active ? 'true' : undefined}
-      className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 text-sm font-medium transition-colors hover:bg-muted',
-        className,
-        active &&
-          'border-foreground bg-foreground text-background hover:bg-foreground',
-      )}
-    >
-      {children}
-      <span className={active ? 'opacity-70' : 'text-muted-foreground'}>
-        {count}
-      </span>
-    </Link>
   );
 }

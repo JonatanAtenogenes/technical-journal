@@ -16,6 +16,7 @@ import {
   toSeriesDetail,
   toSeriesFormData,
   toAdminSeriesDetail,
+  toHiddenSeriesListItem,
 } from './mappers';
 
 const SERIES_LIST_COLUMNS = `
@@ -169,9 +170,15 @@ const ADMIN_SERIES_DETAIL_COLUMNS = `
   id, slug, tags, cover_image_id,
   series_i18n ( locale, title, description ),
   projects (
-    id, slug, status, part_number, cover_image_id,
+    id, slug, status, part_number, deleted_at, cover_image_id,
     project_i18n ( locale, title )
   )
+` as const;
+
+const HIDDEN_SERIES_COLUMNS = `
+  id, slug, deleted_at,
+  series_i18n!inner ( title ),
+  projects ( id, status, deleted_at )
 ` as const;
 
 const SERIES_EDIT_COLUMNS = `
@@ -205,9 +212,26 @@ export async function listSeriesForAdmin(supabase: TypedSupabaseClient) {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-// A visible series with its visible parts in reading order, or null if it
-// doesn't exist. Unlike the public page, a series without parts is
-// returned too: that's where its first part is added.
+// Hidden series for the admin list with all their parts, last hidden
+// first.
+export async function listHiddenSeries(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('series')
+    .select(HIDDEN_SERIES_COLUMNS)
+    .not('deleted_at', 'is', null)
+    .eq('series_i18n.locale', 'en')
+    .order('deleted_at', { ascending: false })
+    .order('part_number', { referencedTable: 'projects', nullsFirst: true });
+
+  if (error) throwQueryError('Failed to load hidden series', error);
+
+  return data.map(toHiddenSeriesListItem);
+}
+
+// A visible series with its parts in reading order, or null if it doesn't
+// exist. The hidden parts come too, because the mapper counts them. Unlike
+// the public page, a series without parts is returned: that's where its
+// first part is added.
 export async function getSeriesForAdmin(
   supabase: TypedSupabaseClient,
   slug: string,
@@ -218,7 +242,6 @@ export async function getSeriesForAdmin(
       .select(ADMIN_SERIES_DETAIL_COLUMNS)
       .eq('slug', slug)
       .is('deleted_at', null)
-      .is('projects.deleted_at', null)
       .order('part_number', { referencedTable: 'projects', nullsFirst: true })
       .maybeSingle(),
     loadEntryChecker(supabase),

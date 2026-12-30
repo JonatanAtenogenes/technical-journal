@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { unstable_rethrow } from 'next/navigation';
 
 type HideProjectDialogProps = {
   projectId: string;
@@ -53,6 +54,9 @@ export function HideProjectDialog({
           onOpenChange(false);
         }
       } catch (caught) {
+        // The redirect also arrives here, as an error of Next.js: it has to
+        // go on its way.
+        unstable_rethrow(caught);
         console.error(caught);
         setError('Could not hide the project. Try again.');
       }

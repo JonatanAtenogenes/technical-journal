@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { unstable_rethrow } from 'next/navigation';
 
 type HideSeriesDialogProps = {
   seriesId: string;
@@ -47,6 +48,9 @@ export function HideSeriesDialog({
         const result = await softDeleteSeries(seriesId);
         if (result?.success === false) setError(result.error);
       } catch (caught) {
+        // The redirect also arrives here, as an error of Next.js: it has to
+        // go on its way.
+        unstable_rethrow(caught);
         console.error(caught);
         setError('Could not hide the series. Try again.');
       }
@@ -61,7 +65,8 @@ export function HideSeriesDialog({
           <AlertDialogDescription>
             {partCount > 0 &&
               `Its ${partCount === 1 ? 'part is' : `${partCount} parts are`} hidden with it. `}
-            Nothing is deleted: it can be restored later from the database.
+            Nothing is deleted: it stays under Hidden, in Series, and can be
+            restored from there.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <p className="text-sm text-destructive">{error}</p>}

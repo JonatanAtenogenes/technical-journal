@@ -14,16 +14,24 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { restoreHiddenProject } from '../actions';
+import type { Result } from '@/lib/content/result';
+
+type RestoreButtonProps = {
+  kind: 'project' | 'series';
+  title: string;
+  // What comes back, for the confirmation.
+  description: string;
+  // Server action, with the id already bound.
+  restore: () => Promise<Result>;
+};
 
 // Asks first, like hiding does: restoring publishes the entry again.
-export function RestoreProjectButton({
-  projectId,
-  projectTitle,
-}: {
-  projectId: string;
-  projectTitle: string;
-}) {
+export function RestoreButton({
+  kind,
+  title,
+  description,
+  restore,
+}: RestoreButtonProps) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -39,12 +47,12 @@ export function RestoreProjectButton({
     setError(null);
     startTransition(async () => {
       try {
-        // On success the row leaves the list, and this dialog with it.
-        const result = await restoreHiddenProject(projectId);
+        // On success the item leaves the list, and this dialog with it.
+        const result = await restore();
         if (!result.success) setError(result.error);
       } catch (caught) {
         console.error(caught);
-        setError('Could not restore the project. Try again.');
+        setError(`Could not restore the ${kind}. Try again.`);
       }
     });
   }
@@ -53,11 +61,7 @@ export function RestoreProjectButton({
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogTrigger
         render={
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Restore ${projectTitle}`}
-          />
+          <Button variant="outline" size="sm" aria-label={`Restore ${title}`} />
         }
       >
         <RotateCcwIcon data-icon="inline-start" />
@@ -65,12 +69,8 @@ export function RestoreProjectButton({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            Restore &quot;{projectTitle}&quot;?
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            It goes back to the site and to the lists, as it was.
-          </AlertDialogDescription>
+          <AlertDialogTitle>Restore &quot;{title}&quot;?</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -80,7 +80,7 @@ export function RestoreProjectButton({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
           <AlertDialogAction onClick={handleConfirm} disabled={isPending}>
-            {isPending ? 'Restoring...' : 'Restore project'}
+            {isPending ? 'Restoring...' : `Restore ${kind}`}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

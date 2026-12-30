@@ -1,3 +1,5 @@
+import Link from 'next/link';
+import { RestoreButton } from '@/app/admin/(protected)/_components/restore-button';
 import StatusBadge from '@/components/shared/status-badge';
 import {
   Table,
@@ -10,8 +12,8 @@ import {
 import { PROJECT_STATUS_LABELS } from '@/lib/content/projects/constants';
 import type { AdminProjectListItem } from '@/lib/content/projects/mappers';
 import { formatAdminDate } from '@/lib/format-admin-date';
+import { restoreHiddenProject } from '../actions';
 import { PartChip } from './part-chip';
-import { RestoreProjectButton } from './restore-project-button';
 
 // Hidden entries: cards on mobile and a table from md up, like the normal
 // list. Titles aren't links, because a hidden entry has no page to open.
@@ -121,14 +123,22 @@ function TitleAndSlug({ project }: RowProps) {
 function RestoreAction({ project }: RowProps) {
   if (project.series?.isHidden) {
     return (
-      <span className="text-xs text-muted-foreground">
+      <Link
+        href="/admin/series?status=hidden"
+        className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      >
         Its series is hidden
-      </span>
+      </Link>
     );
   }
 
   return (
-    <RestoreProjectButton projectId={project.id} projectTitle={project.title} />
+    <RestoreButton
+      kind="project"
+      title={project.title}
+      description="It goes back to the site and to the lists, as it was."
+      restore={restoreHiddenProject.bind(null, project.id)}
+    />
   );
 }
 

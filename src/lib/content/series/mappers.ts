@@ -136,6 +136,31 @@ export function toAdminSeriesListItem(
 
 export type AdminSeriesListItem = ReturnType<typeof toAdminSeriesListItem>;
 
+export type HiddenSeriesListRow = Pick<
+  TableRow<'series'>,
+  'id' | 'slug' | 'deleted_at'
+> & {
+  series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
+  projects: Pick<TableRow<'projects'>, 'id' | 'status' | 'deleted_at'>[];
+};
+
+export function toHiddenSeriesListItem(row: HiddenSeriesListRow) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.series_i18n[0]?.title ?? row.slug,
+    hiddenAt: row.deleted_at,
+    parts: row.projects.map((part) => ({ id: part.id, status: part.status })),
+    // Parts hidden along with the series have its same date, and those are
+    // the ones the database brings back (cascade_series_soft_delete).
+    returningCount: row.projects.filter(
+      (part) => part.deleted_at === row.deleted_at,
+    ).length,
+  };
+}
+
+export type HiddenSeriesListItem = ReturnType<typeof toHiddenSeriesListItem>;
+
 type SeriesEditTranslationRow = Pick<
   TableRow<'series_i18n'>,
   'locale' | 'title' | 'description'
@@ -186,7 +211,7 @@ export type AdminSeriesDetailRow = SeriesEditRow & {
   cover_image_id: string | null;
   projects: (Pick<
     TableRow<'projects'>,
-    'id' | 'slug' | 'status' | 'part_number' | 'cover_image_id'
+    'id' | 'slug' | 'status' | 'part_number' | 'deleted_at' | 'cover_image_id'
   > & {
     project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
   })[];
@@ -198,6 +223,7 @@ export function toAdminSeriesDetail(
   getEntryChecks: EntryChecker,
 ) {
   const i18n = pickTranslation(row.series_i18n, 'en');
+  const visibleParts = row.projects.filter((part) => part.deleted_at === null);
 
   return {
     id: row.id,
@@ -205,7 +231,7 @@ export function toAdminSeriesDetail(
     tags: row.tags,
     title: i18n?.title ?? row.slug,
     description: i18n?.description ?? '',
-    parts: row.projects.map((part) => ({
+    parts: visibleParts.map((part) => ({
       id: part.id,
       slug: part.slug,
       status: part.status,
@@ -213,7 +239,8 @@ export function toAdminSeriesDetail(
       title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
       checks: getPartChecks(part, row, getEntryChecks),
     })),
-    nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
+    hiddenPartCount: row.projects.length - visibleParts.length,
+    nextPart: nextPartNumber(visibleParts.map((part) => part.part_number)),
   };
 }
 
