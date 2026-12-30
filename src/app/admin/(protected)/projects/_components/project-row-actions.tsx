@@ -3,11 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
+  DownloadIcon,
   EllipsisIcon,
   ExternalLinkIcon,
   EyeOffIcon,
   PencilIcon,
 } from 'lucide-react';
+import { useExport } from '@/app/admin/(protected)/_components/use-export';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -29,6 +31,10 @@ export function ProjectRowActions({
   variant,
 }: ProjectRowActionsProps) {
   const [hideOpen, setHideOpen] = useState(false);
+  const { startExport, exportNotice } = useExport({
+    kind: 'project',
+    slug: project.slug,
+  });
 
   const editHref = `/admin/projects/${project.slug}`;
   // The admin shows English titles, so it opens the English page.
@@ -90,6 +96,10 @@ export function ProjectRowActions({
               <ExternalLinkIcon />
               Open on the site
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={startExport}>
+              <DownloadIcon />
+              Export
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setHideOpen(true)}>
               <EyeOffIcon />
               Hide
@@ -99,7 +109,8 @@ export function ProjectRowActions({
       )}
 
       {/* Outside the menu: inside it, closing the menu would unmount the
-          dialog that was just opened. */}
+          dialog that was just opened, or the export message. */}
+      {exportNotice}
       <HideProjectDialog
         projectId={project.id}
         projectTitle={project.title}
