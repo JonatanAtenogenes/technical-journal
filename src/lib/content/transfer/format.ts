@@ -70,3 +70,28 @@ export type ExportBundle = {
   content: TransferFile;
   images: { file: string; url: string }[];
 };
+
+// ---- Import ----
+
+// The texts of the chosen files, joined and still unchecked: a file can
+// say anything, so the server validates every entry.
+export type ImportContent = {
+  series: unknown[];
+  projects: unknown[];
+  // Images that came with them, by their path in the .zip.
+  files: string[];
+};
+
+// What will happen with an entry, for the preview.
+export type ImportRow = {
+  kind: 'series' | 'project';
+  // Position in ImportContent.series or .projects.
+  index: number;
+  slug: string;
+  title: string;
+  seriesSlug: string | null;
+  partNumber: number | null;
+  // skip: it already exists. fix: the file has something wrong.
+  outcome: 'create' | 'skip' | 'fix';
+  note: string;
+};

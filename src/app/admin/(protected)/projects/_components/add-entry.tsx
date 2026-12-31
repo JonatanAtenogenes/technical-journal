@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, UploadIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 type AddEntryProps = {
   shortcuts: { slug: string; title: string; nextPart: number }[];
@@ -11,7 +12,10 @@ type AddEntryProps = {
 export function AddEntry({ shortcuts }: AddEntryProps) {
   return (
     <section className="space-y-3">
-      <h2 className="font-semibold">Add an entry</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">Add an entry</h2>
+        <ImportButton size="sm" className="hidden md:inline-flex" />
+      </div>
 
       <div className="grid gap-2 md:grid-cols-4 md:gap-3">
         <Link
@@ -59,6 +63,31 @@ export function AddEntry({ shortcuts }: AddEntryProps) {
           </div>
         )}
       </div>
+
+      <ImportButton size="lg" className="w-full md:hidden" />
     </section>
+  );
+}
+
+// Shown twice: next to the heading on desktop, under the shortcuts on
+// mobile.
+function ImportButton({
+  size,
+  className,
+}: {
+  size: 'sm' | 'lg';
+  className: string;
+}) {
+  return (
+    <Button
+      variant="outline"
+      size={size}
+      className={className}
+      nativeButton={false}
+      render={<Link href="/admin/import" />}
+    >
+      <UploadIcon data-icon="inline-start" />
+      Import
+    </Button>
   );
 }
