@@ -7,6 +7,8 @@ import type {
   SeriesProjectEntry,
 } from '@/lib/types/project';
 import { pickTranslation } from '@/lib/content/i18n';
+import { nextPartNumber } from '@/lib/content/projects/admin-list';
+import { hasAnyCover, type EntryChecker } from '@/lib/content/projects/checks';
 
 type SeriesBaseRow = Pick<TableRow<'series'>, 'slug' | 'tags'>;
 
@@ -85,20 +87,89 @@ export function toPartNavigation(
 
 // ---- Admin ----
 
-export type AdminSeriesListRow = Pick<TableRow<'series'>, 'id' | 'slug'> & {
+export type AdminSeriesListRow = Pick<
+  TableRow<'series'>,
+  'id' | 'slug' | 'updated_at' | 'cover_image_id'
+> & {
   series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
-  projects: Pick<TableRow<'projects'>, 'id'>[];
+  projects: Pick<
+    TableRow<'projects'>,
+    'id' | 'status' | 'part_number' | 'updated_at' | 'cover_image_id'
+  >[];
 };
 
-export function toAdminSeriesListItem(row: AdminSeriesListRow) {
+// Same rule for the parts in the list and in the series page.
+function getPartChecks(
+  part: Pick<TableRow<'projects'>, 'id' | 'cover_image_id'>,
+  series: Pick<TableRow<'series'>, 'cover_image_id'>,
+  getEntryChecks: EntryChecker,
+) {
+  return getEntryChecks({
+    id: part.id,
+    hasCover: hasAnyCover(part, series),
+  });
+}
+
+export function toAdminSeriesListItem(
+  row: AdminSeriesListRow,
+  getEntryChecks: EntryChecker,
+) {
   return {
     id: row.id,
     slug: row.slug,
     title: row.series_i18n[0]?.title ?? row.slug,
-    // Only visible parts arrive: the query filters the embed.
-    partCount: row.projects.length,
+    // Only visible parts arrive, in reading order: the query does both.
+    parts: row.projects.map((part) => ({ id: part.id, status: part.status })),
+    // Parts with something to fix.
+    attentionCount: row.projects.filter(
+      (part) => getPartChecks(part, row, getEntryChecks).length > 0,
+    ).length,
+    nextPart: nextPartNumber(row.projects.map((part) => part.part_number)),
+    // Last change to the series or any of its parts. ISO dates from the
+    // same source compare correctly as text.
+    updatedAt: row.projects.reduce(
+      (latest, part) => (part.updated_at > latest ? part.updated_at : latest),
+      row.updated_at,
+    ),
   };
 }
+
+export type AdminSeriesListItem = ReturnType<typeof toAdminSeriesListItem>;
+
+export type HiddenSeriesListRow = Pick<
+  TableRow<'series'>,
+  'id' | 'slug' | 'deleted_at'
+> & {
+  series_i18n: Pick<TableRow<'series_i18n'>, 'title'>[];
+  projects: (Pick<
+    TableRow<'projects'>,
+    'id' | 'slug' | 'status' | 'part_number' | 'deleted_at'
+  > & {
+    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
+  })[];
+};
+
+export function toHiddenSeriesListItem(row: HiddenSeriesListRow) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.series_i18n[0]?.title ?? row.slug,
+    hiddenAt: row.deleted_at,
+    parts: row.projects.map((part) => ({
+      id: part.id,
+      status: part.status,
+      partNumber: part.part_number,
+      title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
+    })),
+    // Parts hidden along with the series have its same date, and those are
+    // the ones the database brings back (cascade_series_soft_delete).
+    returningCount: row.projects.filter(
+      (part) => part.deleted_at === row.deleted_at,
+    ).length,
+  };
+}
+
+export type HiddenSeriesListItem = ReturnType<typeof toHiddenSeriesListItem>;
 
 type SeriesEditTranslationRow = Pick<
   TableRow<'series_i18n'>,
@@ -107,9 +178,6 @@ type SeriesEditTranslationRow = Pick<
 
 export type SeriesEditRow = Pick<TableRow<'series'>, 'id' | 'slug' | 'tags'> & {
   series_i18n: SeriesEditTranslationRow[];
-  projects: (Pick<TableRow<'projects'>, 'slug' | 'part_number'> & {
-    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
-  })[];
 };
 
 function toFormTranslation(row: SeriesEditTranslationRow | undefined) {
@@ -119,20 +187,71 @@ function toFormTranslation(row: SeriesEditTranslationRow | undefined) {
   };
 }
 
-// Shapes a series row into the edit form's initialData plus the
-// read-only list of its visible parts.
-export function toSeriesFormData(row: SeriesEditRow) {
+export type SeriesFormRow = SeriesEditRow & {
+  cover: Pick<TableRow<'images'>, 'id' | 'storage_path' | 'alt'> | null;
+  projects: (Pick<
+    TableRow<'projects'>,
+    'id' | 'slug' | 'part_number' | 'cover_image_id'
+  > & {
+    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
+  })[];
+};
+
+// Shapes a series row into the edit form's initialData.
+export function toSeriesFormData(row: SeriesFormRow) {
   return {
-    initialData: {
-      id: row.id,
-      meta: { slug: row.slug, tags: row.tags },
-      en: toFormTranslation(pickTranslation(row.series_i18n, 'en')),
-      es: toFormTranslation(pickTranslation(row.series_i18n, 'es')),
-    },
-    projects: row.projects.map((part) => ({
-      slug: part.slug,
+    id: row.id,
+    meta: { slug: row.slug, tags: row.tags },
+    en: toFormTranslation(pickTranslation(row.series_i18n, 'en')),
+    es: toFormTranslation(pickTranslation(row.series_i18n, 'es')),
+    cover: row.cover,
+    // Visible parts, in reading order: the ones that share the cover.
+    parts: row.projects.map((part) => ({
+      id: part.id,
       partNumber: part.part_number,
       title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
+      hasOwnCover: part.cover_image_id !== null,
     })),
   };
 }
+
+export type SeriesFormData = ReturnType<typeof toSeriesFormData>;
+
+export type AdminSeriesDetailRow = SeriesEditRow & {
+  cover_image_id: string | null;
+  projects: (Pick<
+    TableRow<'projects'>,
+    'id' | 'slug' | 'status' | 'part_number' | 'deleted_at' | 'cover_image_id'
+  > & {
+    project_i18n: Pick<TableRow<'project_i18n'>, 'locale' | 'title'>[];
+  })[];
+};
+
+// The series page of the admin, in English like the rest of it.
+export function toAdminSeriesDetail(
+  row: AdminSeriesDetailRow,
+  getEntryChecks: EntryChecker,
+) {
+  const i18n = pickTranslation(row.series_i18n, 'en');
+  const visibleParts = row.projects.filter((part) => part.deleted_at === null);
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    tags: row.tags,
+    title: i18n?.title ?? row.slug,
+    description: i18n?.description ?? '',
+    parts: visibleParts.map((part) => ({
+      id: part.id,
+      slug: part.slug,
+      status: part.status,
+      partNumber: part.part_number,
+      title: pickTranslation(part.project_i18n, 'en')?.title ?? part.slug,
+      checks: getPartChecks(part, row, getEntryChecks),
+    })),
+    hiddenPartCount: row.projects.length - visibleParts.length,
+    nextPart: nextPartNumber(visibleParts.map((part) => part.part_number)),
+  };
+}
+
+export type AdminSeriesDetail = ReturnType<typeof toAdminSeriesDetail>;

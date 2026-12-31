@@ -1,102 +1,78 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
+import { EyeOffIcon, PlusIcon } from 'lucide-react';
+import { FilterChip } from '@/app/admin/(protected)/_components/filter-chip';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { DeleteSeriesButton } from '@/app/admin/(protected)/series/_components/delete-series-button';
-import { listSeriesForAdmin } from '@/lib/content/series/queries';
+  listHiddenSeries,
+  listSeriesForAdmin,
+} from '@/lib/content/series/queries';
+import { createClient } from '@/lib/supabase/server';
+import { HiddenSeriesCard } from './_components/hidden-series-card';
+import { SeriesCard } from './_components/series-card';
 
-export default async function AdminSeriesPage() {
+export default async function AdminSeriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string | string[] }>;
+}) {
+  const { status } = await searchParams;
+  const showsHidden = status === 'hidden';
+
   const supabase = await createClient();
-  const series = await listSeriesForAdmin(supabase);
+  const [series, hidden] = await Promise.all([
+    listSeriesForAdmin(supabase),
+    listHiddenSeries(supabase),
+  ]);
+  const partCount = series.reduce((total, s) => total + s.parts.length, 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Series</h1>
+    <div className="mx-auto max-w-6xl space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        {/* The count goes under the title on narrow screens */}
+        <div className="flex flex-wrap items-baseline gap-x-2.5">
+          <h1 className="text-2xl font-semibold">Series</h1>
+          <span className="text-sm text-muted-foreground">
+            {series.length} series · {partCount} parts
+          </span>
+        </div>
         <Button nativeButton={false} render={<Link href="/admin/series/new" />}>
+          <PlusIcon data-icon="inline-start" />
           New series
         </Button>
       </div>
 
-      {series.length === 0 && (
-        <p className="text-center text-muted-foreground">No series yet.</p>
+      {/* Only when there's something to choose, or it's already chosen */}
+      {(hidden.length > 0 || showsHidden) && (
+        <nav aria-label="Filter series" className="flex gap-2">
+          <FilterChip
+            href="/admin/series"
+            active={!showsHidden}
+            count={series.length}
+          >
+            Active
+          </FilterChip>
+          <FilterChip
+            href="/admin/series?status=hidden"
+            active={showsHidden}
+            count={hidden.length}
+          >
+            <EyeOffIcon className="size-3.5" aria-hidden="true" />
+            Hidden
+          </FilterChip>
+        </nav>
       )}
 
-      {/* Mobile: stacked cards. Hidden from md up. */}
-      <div className="flex flex-col gap-3 md:hidden">
-        {series.map((s) => (
-          <div key={s.id} className="rounded-lg border p-4 space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <span className="font-medium">{s.title}</span>
-              <Badge variant="outline">{s.partCount} parts</Badge>
-            </div>
-            <p className="text-sm text-muted-foreground">{s.slug}</p>
-            <div className="flex items-center justify-between pt-1">
-              <Button
-                nativeButton={false}
-                render={<Link href={`/admin/series/${s.slug}`} />}
-                variant="ghost"
-                size="sm"
-              >
-                Edit
-              </Button>
-              <DeleteSeriesButton
-                seriesId={s.id}
-                seriesTitle={s.title}
-                variant="icon"
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Desktop: table. Hidden below md. */}
-      <Table className="hidden md:table">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Title</TableHead>
-            <TableHead>Slug</TableHead>
-            <TableHead>Parts</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {series.map((s) => (
-            <TableRow key={s.id}>
-              <TableCell className="font-medium">{s.title}</TableCell>
-              <TableCell className="text-muted-foreground">{s.slug}</TableCell>
-              <TableCell>
-                <Badge variant="outline">{s.partCount}</Badge>
-              </TableCell>
-              <TableCell className="text-right">
-                <div className="flex items-center justify-end gap-1">
-                  <Button
-                    nativeButton={false}
-                    render={<Link href={`/admin/series/${s.slug}`} />}
-                    variant="ghost"
-                    size="sm"
-                  >
-                    Edit
-                  </Button>
-                  <DeleteSeriesButton
-                    seriesId={s.id}
-                    seriesTitle={s.title}
-                    variant="icon"
-                  />
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      {(showsHidden ? hidden : series).length === 0 ? (
+        <p className="py-12 text-center text-muted-foreground">
+          {showsHidden ? 'Nothing is hidden.' : 'No series yet.'}
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
+          {showsHidden
+            ? hidden.map((s) => <HiddenSeriesCard key={s.id} series={s} />)
+            : series.map((s) => <SeriesCard key={s.id} series={s} />)}
+        </ul>
+      )}
     </div>
   );
 }

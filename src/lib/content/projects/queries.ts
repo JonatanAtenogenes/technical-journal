@@ -9,19 +9,25 @@ import {
   toProject,
   toProjectFormData,
 } from './mappers';
+import { createEntryChecker, hasAnyCover } from './checks';
 
 // Selects live next to the functions that use them. `as const` keeps the
 // literal type, which is what lets supabase-js infer the row shape.
 // Also embedded by the series queries for the parts of a series.
+//
+// series_cover has its own name because the tag index embeds the series
+// too, with other columns.
 export const PROJECT_CARD_COLUMNS = `
   slug, status, start_year, end_year, tags, links,
   cover:cover_image_id ( storage_path ),
+  series_cover:series_id ( cover:cover_image_id ( storage_path ) ),
   project_i18n ( locale, title, description, category, part_tags )
 ` as const;
 
 const PROJECT_DETAIL_COLUMNS = `
   id, slug, status, start_year, end_year, tags, links, series_id, part_number,
   cover:cover_image_id ( storage_path ),
+  series_cover:series_id ( cover:cover_image_id ( storage_path ) ),
   project_i18n ( locale, title, description, category, part_tags, mdx_content )
 ` as const;
 
@@ -102,48 +108,108 @@ export async function getProjectSlugs(
 // ---- Admin reads (session client) ----
 
 const ADMIN_PROJECT_LIST_COLUMNS = `
-  id, slug, status, updated_at,
-  series:series_id ( slug ),
+  id, slug, status, updated_at, deleted_at, part_number, cover_image_id,
+  series:series_id ( slug, deleted_at, cover_image_id, series_i18n ( locale, title ) ),
   project_i18n!inner ( title )
 ` as const;
 
 const PROJECT_EDIT_COLUMNS = `
   id, slug, status, start_year, end_year, series_id, part_number, tags, links,
-  cover:cover_image_id ( id, storage_path, width, height, alt ),
+  cover:cover_image_id ( id, storage_path, alt ),
+  series:series_id ( slug, cover:cover_image_id ( storage_path ) ),
   project_i18n ( locale, title, description, category, part_tags, mdx_content )
 ` as const;
 
+// Loads what the entry checks need and returns the function that runs
+// them. The filters run in the database, so a list doesn't download every
+// body: only the ones that use images travel.
+export async function loadEntryChecker(supabase: TypedSupabaseClient) {
+  const [written, withImages, images] = await Promise.all([
+    supabase
+      .from('project_i18n')
+      .select('project_id, locale')
+      .neq('mdx_content', ''),
+    supabase
+      .from('project_i18n')
+      .select('project_id, mdx_content')
+      .like('mdx_content', '%<ProjectImage%'),
+    supabase
+      .from('images')
+      .select('project_id, slot_key')
+      .eq('kind', 'content'),
+  ]);
+
+  const error = written.error ?? withImages.error ?? images.error;
+  if (error) throwQueryError('Failed to load entry checks', error);
+
+  return createEntryChecker({
+    written: written.data ?? [],
+    withImages: withImages.data ?? [],
+    images: images.data ?? [],
+  });
+}
+
 // Visible projects for the admin list, last edited first.
 export async function listProjectsForAdmin(supabase: TypedSupabaseClient) {
-  const { data, error } = await supabase
-    .from('projects')
-    .select(ADMIN_PROJECT_LIST_COLUMNS)
-    .is('deleted_at', null)
-    // With !inner, this keeps only projects that have an English row,
-    // and embeds just that row.
-    .eq('project_i18n.locale', 'en')
-    .order('updated_at', { ascending: false });
+  const [{ data, error }, getEntryChecks] = await Promise.all([
+    supabase
+      .from('projects')
+      .select(ADMIN_PROJECT_LIST_COLUMNS)
+      .is('deleted_at', null)
+      // With !inner, this keeps only projects that have an English row,
+      // and embeds just that row.
+      .eq('project_i18n.locale', 'en')
+      .order('updated_at', { ascending: false }),
+    loadEntryChecker(supabase),
+  ]);
 
   if (error) throwQueryError('Failed to load projects', error);
 
-  return data.map(toAdminProjectListItem);
+  return data.map((row) =>
+    toAdminProjectListItem(
+      row,
+      getEntryChecks({ id: row.id, hasCover: hasAnyCover(row, row.series) }),
+    ),
+  );
 }
 
-// { id, label } pairs for project pickers, newest first.
-export async function listProjectOptions(supabase: TypedSupabaseClient) {
+// Hidden projects for the admin list, last hidden first. They carry no
+// checks: there's nothing to fix in an entry that isn't on the site.
+export async function listHiddenProjects(supabase: TypedSupabaseClient) {
   const { data, error } = await supabase
     .from('projects')
-    .select('id, slug, project_i18n!inner ( title )')
-    .is('deleted_at', null)
+    .select(ADMIN_PROJECT_LIST_COLUMNS)
+    .not('deleted_at', 'is', null)
     .eq('project_i18n.locale', 'en')
-    .order('created_at', { ascending: false });
+    .order('deleted_at', { ascending: false });
 
-  if (error) throwQueryError('Failed to load project options', error);
+  if (error) throwQueryError('Failed to load hidden projects', error);
 
-  return data.map((row) => ({
-    id: row.id,
-    label: row.project_i18n[0]?.title ?? row.slug,
-  }));
+  return data.map((row) => toAdminProjectListItem(row, []));
+}
+
+// Category of the last part of each series, by series id: a new part
+// starts with it.
+export async function listSeriesCategories(supabase: TypedSupabaseClient) {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('series_id, project_i18n ( locale, category )')
+    .is('deleted_at', null)
+    .not('series_id', 'is', null)
+    .order('part_number', { ascending: true, nullsFirst: true });
+
+  if (error) throwQueryError('Failed to load series categories', error);
+
+  // In reading order, so the last part is the one that stays.
+  return new Map(
+    data.map((row) => [
+      row.series_id,
+      {
+        en: pickTranslation(row.project_i18n, 'en')?.category ?? '',
+        es: pickTranslation(row.project_i18n, 'es')?.category ?? '',
+      },
+    ]),
+  );
 }
 
 // A visible project shaped for the edit form, or null if it doesn't

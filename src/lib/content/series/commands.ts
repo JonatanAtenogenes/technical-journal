@@ -49,3 +49,25 @@ export async function hideSeries(
 
   return ok(undefined);
 }
+
+// Brings a hidden series back, together with the parts that were hidden
+// with it (trg_cascade_series_soft_delete, in the same statement).
+export async function restoreSeries(
+  supabase: TypedSupabaseClient,
+  id: string,
+): Promise<Result> {
+  const { data, error } = await supabase
+    .from('series')
+    .update({ deleted_at: null })
+    .eq('id', id)
+    .not('deleted_at', 'is', null)
+    .select('id');
+
+  if (error) return fail(fromDatabaseError(error));
+
+  if (data.length === 0) {
+    return fail('This series no longer exists or is already visible.');
+  }
+
+  return ok(undefined);
+}

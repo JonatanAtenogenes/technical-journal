@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import rehypeSlug from 'rehype-slug';
 import rehypeExpressiveCode from 'rehype-expressive-code';
 import { expressiveCodeOptions } from '@/lib/mdx/expressive-code-config';
+import { remarkAllowedTags } from '@/lib/mdx/allowed-tags';
 import { getTableOfContents } from '@/lib/get-table-of-contents';
 import ReadingProgress from '@/components/case-study/reading-progress';
 import type { Locale } from 'next-intl';
@@ -121,7 +122,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
               components={createMdxComponents(contentImages, locale)}
               options={{
                 mdxOptions: {
-                  remarkPlugins: [remarkGfm],
+                  remarkPlugins: [remarkGfm, remarkAllowedTags],
                   rehypePlugins: [
                     [rehypeExpressiveCode, expressiveCodeOptions],
                     rehypeSlug,

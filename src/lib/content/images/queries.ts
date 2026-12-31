@@ -13,32 +13,22 @@ function hasSlotKey<T extends { slot_key: string | null }>(
 }
 
 // Content images of one project, for the MDX components factory.
-// Used by the public project page and the admin preview.
+// Used by the public project page, the admin preview and the Images step.
 export async function getContentImages(
   supabase: TypedSupabaseClient,
   projectId: string,
 ) {
   const { data, error } = await supabase
     .from('images')
-    .select('slot_key, storage_path, width, height, alt, caption')
+    .select('id, slot_key, storage_path, width, height, alt, caption')
     .eq('project_id', projectId)
-    .eq('kind', 'content');
-
-  if (error) throwQueryError('Failed to load content images', error);
-
-  return data.filter(hasSlotKey);
-}
-
-// Every content image, in display order, for the admin images page.
-// project_id is included so the page can group them by project.
-export async function listContentImages(supabase: TypedSupabaseClient) {
-  const { data, error } = await supabase
-    .from('images')
-    .select('id, storage_path, slot_key, width, height, alt, project_id')
     .eq('kind', 'content')
-    .order('position', { ascending: true, nullsFirst: false });
+    // Without an order, an image would move after editing it.
+    .order('slot_key');
 
   if (error) throwQueryError('Failed to load content images', error);
 
   return data.filter(hasSlotKey);
 }
+
+export type ProjectImage = Awaited<ReturnType<typeof getContentImages>>[number];
