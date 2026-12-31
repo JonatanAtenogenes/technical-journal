@@ -15,6 +15,7 @@ import { HiddenProjectList } from './_components/hidden-project-list';
 import { ProjectFilters } from './_components/project-filters';
 import { ProjectList } from './_components/project-list';
 import { ProjectPagination } from './_components/project-pagination';
+import { ExportButton } from '@/app/admin/(protected)/_components/export-button';
 
 export default async function AllEntriesPage({
   searchParams,
@@ -44,13 +45,16 @@ export default async function AllEntriesPage({
           </Link>
           <h1 className="text-2xl font-semibold">All entries</h1>
         </div>
-        <Button
-          nativeButton={false}
-          render={<Link href="/admin/projects/new" />}
-        >
-          <PlusIcon data-icon="inline-start" />
-          New project
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          <ExportButton scope={{ kind: 'all' }} label="Export all" compact />
+          <Button
+            nativeButton={false}
+            render={<Link href="/admin/projects/new" />}
+          >
+            <PlusIcon data-icon="inline-start" />
+            New project
+          </Button>
+        </div>
       </div>
 
       <ProjectFilters

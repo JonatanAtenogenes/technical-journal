@@ -14,7 +14,7 @@ import { githubLight, githubDark } from '@uiw/codemirror-theme-github';
 import { renderMdxPreview } from '@/app/admin/(protected)/projects/preview-actions';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import { HeadingsNote, SlotsNote } from './body-notes';
+import { HeadingsNote, RemovedTagsNote, SlotsNote } from './body-notes';
 import type { FormLocale, FormValues, LocaleContent } from './form-values';
 import { LanguageTabs } from './language-tabs';
 
@@ -121,6 +121,7 @@ function BodyEditor({
   const { resolvedTheme } = useTheme();
   const [preview, setPreview] = useState<{
     content?: ReactNode;
+    removedTags?: string[];
     error?: string;
   }>({});
   const [isPreviewPending, startPreviewTransition] = useTransition();
@@ -169,6 +170,7 @@ function BodyEditor({
         <p className="text-xs font-medium text-muted-foreground">
           {isPreviewPending ? 'Updating preview…' : 'Preview'}
         </p>
+        <RemovedTagsNote tags={preview.removedTags ?? []} />
         {preview.error ? (
           <p className="text-sm text-destructive">
             Preview error: {preview.error}

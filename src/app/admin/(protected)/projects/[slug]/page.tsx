@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { ExternalLinkIcon } from 'lucide-react';
+import { ExportButton } from '@/app/admin/(protected)/_components/export-button';
 import { Button } from '@/components/ui/button';
 import { getProjectForEdit } from '@/lib/content/projects/queries';
 import { listSeriesOptions } from '@/lib/content/series/queries';
@@ -58,6 +59,11 @@ export default async function EditProjectPage({
               <ExternalLinkIcon data-icon="inline-start" />
               Open on the site
             </Button>
+            <ExportButton
+              scope={{ kind: 'project', slug: project.meta.slug }}
+              label="Export"
+              size="sm"
+            />
             <HideProjectButton projectId={project.id} projectTitle={title} />
           </>
         }

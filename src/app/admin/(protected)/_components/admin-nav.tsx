@@ -16,12 +16,16 @@ const LINKS = [
   { href: '/admin/series', label: 'Series', icon: LayersIcon, count: 'series' },
 ] as const;
 
-// Projects lives at /admin but its other pages hang from /admin/projects,
-// so it can't use the same prefix check as the rest: every admin route
-// starts with /admin.
+// Projects lives at /admin but its other pages hang from /admin/projects
+// and /admin/import, so it can't use the same prefix check as the rest:
+// every admin route starts with /admin.
 function isActive(pathname: string, href: string): boolean {
   if (href === '/admin') {
-    return pathname === '/admin' || pathname.startsWith('/admin/projects');
+    return (
+      pathname === '/admin' ||
+      pathname === '/admin/import' ||
+      pathname.startsWith('/admin/projects')
+    );
   }
   return pathname.startsWith(href);
 }
@@ -58,11 +62,12 @@ export function AdminTopNav({ counts }: { counts: AdminCounts }) {
   );
 }
 
-// The create and edit pages, whose footer takes the place of the bottom
-// bar on mobile.
+// The create, edit and import pages, whose footer takes the place of the
+// bottom bar on mobile.
 function isForm(pathname: string): boolean {
   return (
     pathname.startsWith('/admin/projects/') ||
+    pathname === '/admin/import' ||
     pathname === '/admin/series/new' ||
     /^\/admin\/series\/[^/]+\/edit$/.test(pathname)
   );

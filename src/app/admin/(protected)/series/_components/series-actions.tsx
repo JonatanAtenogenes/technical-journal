@@ -2,7 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { EllipsisIcon, ExternalLinkIcon, EyeOffIcon } from 'lucide-react';
+import {
+  DownloadIcon,
+  EllipsisIcon,
+  ExternalLinkIcon,
+  EyeOffIcon,
+} from 'lucide-react';
+import { useExport } from '@/app/admin/(protected)/_components/use-export';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -17,10 +23,14 @@ type SeriesActionsProps = {
   partCount: number;
 };
 
-// Edit is always visible. The other two are buttons on desktop and go
+// Edit is always visible. The others are buttons on desktop and go
 // behind a menu on mobile, where they don't fit next to the title.
 export function SeriesActions({ series, partCount }: SeriesActionsProps) {
   const [hideOpen, setHideOpen] = useState(false);
+  const { isExporting, startExport, exportNotice } = useExport({
+    kind: 'series',
+    slug: series.slug,
+  });
 
   // Without visible parts the public page doesn't exist (404).
   const publicHref = partCount > 0 ? `/en/series/${series.slug}` : null;
@@ -40,6 +50,16 @@ export function SeriesActions({ series, partCount }: SeriesActionsProps) {
           <ExternalLinkIcon />
         </Button>
       )}
+
+      <Button
+        variant="outline"
+        className="hidden md:inline-flex"
+        onClick={startExport}
+        disabled={isExporting}
+      >
+        <DownloadIcon data-icon="inline-start" />
+        Export
+      </Button>
 
       <Button
         variant="outline"
@@ -79,6 +99,10 @@ export function SeriesActions({ series, partCount }: SeriesActionsProps) {
               Open on the site
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem onClick={startExport}>
+            <DownloadIcon />
+            Export
+          </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
             onClick={() => setHideOpen(true)}
@@ -89,7 +113,9 @@ export function SeriesActions({ series, partCount }: SeriesActionsProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Outside the menu, so closing it doesn't unmount the dialog. */}
+      {/* Outside the menu, so closing it doesn't unmount the dialog or
+          the export message. */}
+      {exportNotice}
       <HideSeriesDialog
         seriesId={series.id}
         seriesTitle={series.title}

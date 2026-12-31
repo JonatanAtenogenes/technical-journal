@@ -89,3 +89,16 @@ export function SlotsNote({
     </div>
   );
 }
+
+// Tags the site leaves out, so a missing piece of text has an explanation.
+export function RemovedTagsNote({ tags }: { tags: string[] }) {
+  if (tags.length === 0) return null;
+
+  return (
+    <p className="rounded-lg bg-status-progress px-3 py-2 text-xs break-words text-status-progress-foreground">
+      Left out of the site, with what they have inside:{' '}
+      {tags.map((tag) => `<${tag}>`).join(', ')}. To show a tag as an example,
+      write it as code.
+    </p>
+  );
+}
