@@ -74,10 +74,8 @@ export async function checkImport(
       if (problem) return fix(problem);
     }
 
-    for (const locale of ['en', 'es'] as const) {
-      const problem = await checkMdx(project[locale].mdx_content);
-      if (problem) return fix(`The ${LANGUAGES[locale]} text ${problem}`);
-    }
+    const problem = await findTextProblem(project);
+    if (problem) return fix(problem);
 
     if (project.series_slug && project.part_number) {
       journal.takenParts.add(
@@ -199,8 +197,18 @@ function checkSeries(entry: unknown, files: Set<string>): Outcome {
   );
 }
 
+export async function findTextProblem(
+  project: ImportProject,
+): Promise<string | null> {
+  for (const locale of ['en', 'es'] as const) {
+    const problem = await checkMdx(project[locale].mdx_content);
+    if (problem) return `The ${LANGUAGES[locale]} text ${problem}`;
+  }
+  return null;
+}
+
 // "Spanish title: Title is required" instead of "es.title: ...".
-function describeIssue(error: z.ZodError): string {
+export function describeIssue(error: z.ZodError): string {
   const [issue] = error.issues;
   const [first, ...rest] = issue.path;
 

@@ -7,18 +7,24 @@ import { cn } from '@/lib/utils';
 
 type FilePickerProps = {
   fileNames: string[];
-  isBusy: boolean;
+  isChecking: boolean;
+  isDisabled: boolean;
   onChoose: (files: File[]) => void;
 };
 
 // One or more files, dropped or from a file dialog.
-export function FilePicker({ fileNames, isBusy, onChoose }: FilePickerProps) {
+export function FilePicker({
+  fileNames,
+  isChecking,
+  isDisabled,
+  onChoose,
+}: FilePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const hasFiles = fileNames.length > 0;
 
   function choose(files: FileList | null) {
-    if (files && files.length > 0 && !isBusy) onChoose([...files]);
+    if (files && files.length > 0 && !isDisabled) onChoose([...files]);
   }
 
   function handleDrop(event: DragEvent) {
@@ -47,7 +53,7 @@ export function FilePicker({ fileNames, isBusy, onChoose }: FilePickerProps) {
       />
       <div className="min-w-0 flex-1 space-y-1.5">
         <p className="text-sm font-medium" role="status">
-          {isBusy
+          {isChecking
             ? 'Checking the files…'
             : hasFiles
               ? `${fileNames.length} ${fileNames.length === 1 ? 'file' : 'files'}`
@@ -72,7 +78,7 @@ export function FilePicker({ fileNames, isBusy, onChoose }: FilePickerProps) {
       </div>
       <Button
         variant={hasFiles ? 'outline' : 'default'}
-        disabled={isBusy}
+        disabled={isDisabled}
         onClick={() => inputRef.current?.click()}
         className="shrink-0"
       >

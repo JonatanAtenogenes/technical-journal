@@ -62,11 +62,12 @@ export function AdminTopNav({ counts }: { counts: AdminCounts }) {
   );
 }
 
-// The create and edit pages, whose footer takes the place of the bottom
-// bar on mobile.
+// The create, edit and import pages, whose footer takes the place of the
+// bottom bar on mobile.
 function isForm(pathname: string): boolean {
   return (
     pathname.startsWith('/admin/projects/') ||
+    pathname === '/admin/import' ||
     pathname === '/admin/series/new' ||
     /^\/admin\/series\/[^/]+\/edit$/.test(pathname)
   );

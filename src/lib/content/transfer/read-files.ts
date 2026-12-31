@@ -1,4 +1,3 @@
-import { MAX_IMAGE_BYTES } from '@/lib/content/images/constants';
 import {
   TRANSFER_FORMAT,
   TRANSFER_JSON,
@@ -11,6 +10,8 @@ const MB = 1024 * 1024;
 const MAX_TEXT_BYTES = 4 * MB;
 // What a .zip may take once open. A tiny one can hide gigabytes.
 const MAX_OPEN_BYTES = 300 * MB;
+// Before converting it to WebP, which is what has to fit in 5 MB.
+const MAX_IMAGE_BYTES = 20 * MB;
 const IMAGE_FILE = /^images\/.+\.(png|jpe?g|webp|gif|avif)$/i;
 
 export type ReadFiles = {
@@ -80,7 +81,6 @@ async function openZip(file: File) {
     filter: ({ name, originalSize }) => {
       const isWanted =
         name === TRANSFER_JSON ||
-        // A bigger image couldn't be uploaded anyway.
         (IMAGE_FILE.test(name) && originalSize <= MAX_IMAGE_BYTES);
       if (!isWanted) return false;
 

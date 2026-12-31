@@ -1,6 +1,17 @@
-import { CheckIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import Link from 'next/link';
+import {
+  CheckIcon,
+  LoaderCircleIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from 'lucide-react';
 import type { ImportRow } from '@/lib/content/transfer/format';
+import { isCreated, type EntryUpdate } from '@/lib/content/transfer/run-import';
 import { cn } from '@/lib/utils';
+
+// A row of the preview, or what happened with it once the import starts.
+export type ShownRow = ImportRow | (Omit<ImportRow, 'outcome'> & EntryUpdate);
+type Outcome = ShownRow['outcome'];
 
 const OUTCOMES = {
   create: {
@@ -18,22 +29,56 @@ const OUTCOMES = {
     icon: TriangleAlertIcon,
     className: 'bg-status-progress text-status-progress-foreground',
   },
-};
+  importing: {
+    label: 'Importing',
+    icon: LoaderCircleIcon,
+    className: 'bg-muted text-foreground',
+  },
+  done: {
+    label: 'Created',
+    icon: CheckIcon,
+    className: 'bg-status-completed text-status-completed-foreground',
+  },
+  partial: {
+    label: 'Images missing',
+    icon: TriangleAlertIcon,
+    className: 'bg-status-progress text-status-progress-foreground',
+  },
+  failed: {
+    label: 'Failed',
+    icon: XIcon,
+    className: 'bg-destructive/10 text-destructive',
+  },
+} satisfies Record<Outcome, unknown>;
 
 // One row per entry of the files. The same list on mobile and desktop:
 // each row is a card that becomes four columns from md up.
-export function ImportPreview({ rows }: { rows: ImportRow[] }) {
-  const count = (outcome: ImportRow['outcome']) =>
+export function ImportPreview({
+  rows,
+  hasStarted,
+}: {
+  rows: ShownRow[];
+  hasStarted: boolean;
+}) {
+  const count = (outcome: Outcome) =>
     rows.filter((row) => row.outcome === outcome).length;
+  const failed = count('failed');
+  const created = rows.filter((row) => isCreated(row.outcome)).length;
 
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 className="font-semibold">Preview</h2>
+        <h2 className="font-semibold">{hasStarted ? 'Result' : 'Preview'}</h2>
         <p className="flex flex-wrap gap-x-4 text-sm">
           <span>
-            <strong>{count('create')}</strong> will be created
+            <strong>{hasStarted ? created : count('create')}</strong>{' '}
+            {hasStarted ? 'created' : 'will be created'}
           </span>
+          {failed > 0 && (
+            <span className="text-destructive">
+              <strong>{failed}</strong> failed
+            </span>
+          )}
           <span className="text-muted-foreground">
             <strong>{count('skip')}</strong> skipped
           </span>
@@ -60,7 +105,15 @@ export function ImportPreview({ rows }: { rows: ImportRow[] }) {
             </span>
             <OutcomeBadge outcome={row.outcome} />
             <div className="col-span-2 min-w-0 md:order-1 md:col-span-1">
-              <p className="text-sm font-medium break-words">{row.title}</p>
+              <p className="text-sm font-medium break-words">
+                {isCreated(row.outcome) ? (
+                  <Link href={getHref(row)} className="hover:underline">
+                    {row.title}
+                  </Link>
+                ) : (
+                  row.title
+                )}
+              </p>
               <p className="font-mono text-xs break-all text-muted-foreground">
                 {row.seriesSlug && `${row.seriesSlug} / `}
                 {row.slug || 'no slug'}
@@ -68,10 +121,10 @@ export function ImportPreview({ rows }: { rows: ImportRow[] }) {
             </div>
             <p
               className={cn(
-                'col-span-2 min-w-0 text-xs break-words md:order-2 md:col-span-1 md:text-sm',
-                row.outcome === 'fix'
-                  ? 'text-status-progress-foreground'
-                  : 'text-muted-foreground',
+                'col-span-2 min-w-0 text-xs break-words text-muted-foreground md:order-2 md:col-span-1 md:text-sm',
+                (row.outcome === 'fix' || row.outcome === 'partial') &&
+                  'text-status-progress-foreground',
+                row.outcome === 'failed' && 'text-destructive',
               )}
             >
               {row.note}
@@ -80,21 +133,26 @@ export function ImportPreview({ rows }: { rows: ImportRow[] }) {
         ))}
       </ul>
 
-      <p className="text-xs text-muted-foreground">
-        Nothing is saved yet. An entry to fix doesn&apos;t stop the others:
-        correct the file and choose it again.
-      </p>
+      {!hasStarted && (
+        <p className="text-xs text-muted-foreground">
+          Nothing is saved until you import. An entry to fix doesn&apos;t stop
+          the others: correct the file and choose it again.
+        </p>
+      )}
     </section>
   );
 }
 
-function getKindLabel({ kind, seriesSlug, partNumber }: ImportRow) {
+const getHref = ({ kind, slug }: ShownRow) =>
+  `/admin/${kind === 'series' ? 'series' : 'projects'}/${slug}`;
+
+function getKindLabel({ kind, seriesSlug, partNumber }: ShownRow) {
   if (kind === 'series') return 'Series';
   if (!seriesSlug) return 'Project';
   return partNumber === null ? 'Part' : `Part ${partNumber}`;
 }
 
-function OutcomeBadge({ outcome }: { outcome: ImportRow['outcome'] }) {
+function OutcomeBadge({ outcome }: { outcome: Outcome }) {
   const { label, icon: Icon, className } = OUTCOMES[outcome];
 
   return (
@@ -104,7 +162,10 @@ function OutcomeBadge({ outcome }: { outcome: ImportRow['outcome'] }) {
         className,
       )}
     >
-      <Icon className="size-3" aria-hidden="true" />
+      <Icon
+        className={cn('size-3', outcome === 'importing' && 'animate-spin')}
+        aria-hidden="true"
+      />
       {label}
     </span>
   );
